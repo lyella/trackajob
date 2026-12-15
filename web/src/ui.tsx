@@ -229,15 +229,85 @@ export function ConfirmDialog({
   )
 }
 
+/* ---------------- Icons ---------------- */
+
+/* Hand-set inline SVGs, stroke style: no emoji, no icon font. */
+
+export type IconName = 'briefcase' | 'doc' | 'search' | 'chart' | 'sun' | 'moon'
+
+const ICON_PATHS: Record<IconName, ReactNode> = {
+  briefcase: (
+    <>
+      <rect x="3" y="7.5" width="18" height="12" rx="1.5" />
+      <path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5" />
+      <path d="M3 12.5h18" />
+    </>
+  ),
+  doc: (
+    <>
+      <path d="M6 3h8l4 4v14H6z" />
+      <path d="M14 3v4h4" />
+      <path d="M9 12h6M9 15.5h6M9 8.5h2" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="M15.5 15.5 21 21" />
+    </>
+  ),
+  chart: (
+    <>
+      <path d="M4 4v16h16" />
+      <path d="M8 16v-5M12.5 16V8M17 16v-3" />
+    </>
+  ),
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4.2" />
+      <path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5 5l1.7 1.7M17.3 17.3 19 19M19 5l-1.7 1.7M6.7 17.3 5 19" />
+    </>
+  ),
+  moon: (
+    <>
+      <path d="M20 13.5A8 8 0 0 1 10.5 4 7.5 7.5 0 1 0 20 13.5z" />
+    </>
+  ),
+}
+
+export function Icon({
+  name,
+  className,
+}: {
+  name: IconName
+  className?: string
+}) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {ICON_PATHS[name]}
+    </svg>
+  )
+}
+
 /* ---------------- Empty state ---------------- */
 
 export function EmptyState({
-  glyph,
+  icon,
   title,
   children,
   action,
 }: {
-  glyph: string
+  icon: IconName
   title: string
   children?: ReactNode
   action?: ReactNode
@@ -245,7 +315,7 @@ export function EmptyState({
   return (
     <div className="empty-state">
       <span className="empty-glyph" aria-hidden="true">
-        {glyph}
+        <Icon name={icon} />
       </span>
       <h3>{title}</h3>
       {children && <p>{children}</p>}

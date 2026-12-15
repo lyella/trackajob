@@ -17,6 +17,7 @@ import {
   ConfirmDialog,
   EmptyState,
   Field,
+  Icon,
   Loading,
   STATUSES,
   STATUS_LABELS,
@@ -633,7 +634,7 @@ export function JobsPanel({
         <Loading label="Loading applications…" />
       ) : isEmpty ? (
         <EmptyState
-          glyph="💼"
+          icon="briefcase"
           title="No applications yet"
           action={
             <Button variant="primary" onClick={() => setAddOpen(true)}>
@@ -649,7 +650,7 @@ export function JobsPanel({
           <div className="toolbar">
             <div className="search">
               <span className="search-glyph" aria-hidden="true">
-                ⌕
+                <Icon name="search" />
               </span>
               <input
                 ref={searchRef}
@@ -685,7 +686,7 @@ export function JobsPanel({
 
           {shown.length === 0 ? (
             <EmptyState
-              glyph="⌕"
+              icon="search"
               title="No matching applications"
               action={
                 <Button

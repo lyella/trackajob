@@ -97,7 +97,7 @@ export function ResumesScreen({
         <Loading label="Loading resumes…" />
       ) : resumes.length === 0 ? (
         <EmptyState
-          glyph="📄"
+          icon="doc"
           title="No resumes yet"
           action={
             <Button variant="primary" onClick={create} loading={creating}>
