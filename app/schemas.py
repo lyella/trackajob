@@ -57,6 +57,8 @@ class UserOut(BaseModel):
     id: int
     email: str
     email_verified: bool = True
+    # Personal inbound address for the recruiter-email sync (jobs+token@domain).
+    inbound_address: str = ""
 
 
 class SignupOut(UserOut):
@@ -95,6 +97,37 @@ class ProjectEntry(BaseModel):
     url: str | None = None
 
 
+RESUME_FONTS = Literal["sans", "serif", "mono"]
+HEX_COLOR = r"^#[0-9a-fA-F]{6}$"
+
+
+class ResumeStyle(BaseModel):
+    """Presentation of the exported file, stored inside the versioned content
+    so every version keeps the look it was sent with.
+
+    Defaults reproduce the classic ATS-safe look (black Arial, 10pt body,
+    15mm margins). The ranges are clamped so a hand-edited payload cannot
+    push the layout off the page. Colours are validated as hex; the ATS check
+    in the UI warns when contrast drops below what parsers reliably read.
+    """
+
+    font: RESUME_FONTS = "sans"
+    base_size: float = Field(default=10, ge=8, le=13)
+    name_size: float = Field(default=18, ge=13, le=26)
+    heading_size: float = Field(default=11.5, ge=10, le=15)
+    line_height: float = Field(default=1.5, ge=1.15, le=1.9)
+    section_gap: float = Field(default=3.0, ge=0, le=10)
+    margins_mm: float = Field(default=15, ge=10, le=25)
+    color: str = Field(default="#111111", pattern=HEX_COLOR)
+    accent: str = Field(default="#111111", pattern=HEX_COLOR)
+    # Contact icons as text glyphs (drawn with a dedicated icon font in the
+    # PDF, so they never become images and stay extractable as text).
+    icons: bool = False
+    # One-page mode: the exporter steps sizes/spacing/margins down until the
+    # content fits exactly one A4 page (see exporters.fit_one_page).
+    one_page: bool = False
+
+
 class ResumeContent(BaseModel):
     name: str
     email: str | None = None
@@ -106,6 +139,7 @@ class ResumeContent(BaseModel):
     experience: list[ExperienceEntry] = Field(default_factory=list)
     education: list[EducationEntry] = Field(default_factory=list)
     projects: list[ProjectEntry] = Field(default_factory=list)
+    style: ResumeStyle | None = None
 
 
 class ResumeCreate(BaseModel):
@@ -149,6 +183,8 @@ class JobCreate(BaseModel):
     url: str = Field(default="", max_length=500)
     description: str = Field(default="", max_length=50000)
     notes: str = Field(default="", max_length=10000)
+    # Cover letter sent with the application (per-application, not per resume).
+    cover_letter: str = Field(default="", max_length=20000)
     # Optional opening status, so a job applied to an hour ago is not
     # recorded as "interested" first. Defaults to interested.
     status: JOB_STATUSES = "interested"
@@ -164,6 +200,9 @@ class JobUpdate(BaseModel):
     notes: str | None = Field(default=None, max_length=10000)
     # Which resume version was sent for this application.
     resume_version_id: int | None = None
+    cover_letter: str | None = Field(default=None, max_length=20000)
+    # ISO timestamp of the last recruiter contact; null clears it.
+    last_contact_at: str | None = None
 
 
 class JobOut(BaseModel):
@@ -178,5 +217,10 @@ class JobOut(BaseModel):
     status_history: list[JobStatusEntry] = Field(default_factory=list)
     resume_version_id: int | None = None
     sent_resume: str | None = None
+    cover_letter: str = ""
+    last_contact_at: str | None = None
+    # True when the application is active but has had no contact for 7+ days.
+    follow_up_due: bool = False
+    days_since_contact: int | None = None
     created_at: str
     updated_at: str

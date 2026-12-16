@@ -87,6 +87,12 @@ def ensure_schema_upgrades():
             existing = {row[1] for row in conn.execute(sa.text("PRAGMA table_info(jobs)"))}
             if existing and "resume_version_id" not in existing:
                 conn.execute(sa.text("ALTER TABLE jobs ADD COLUMN resume_version_id INTEGER"))
+            if existing and "cover_letter" not in existing:
+                conn.execute(
+                    sa.text("ALTER TABLE jobs ADD COLUMN cover_letter TEXT NOT NULL DEFAULT ''")
+                )
+            if existing and "last_contact_at" not in existing:
+                conn.execute(sa.text("ALTER TABLE jobs ADD COLUMN last_contact_at DATETIME"))
 
             users = {row[1] for row in conn.execute(sa.text("PRAGMA table_info(users)"))}
             if users and "email_verified" not in users:
@@ -99,6 +105,15 @@ def ensure_schema_upgrades():
                 )
             if users and "email_verified_at" not in users:
                 conn.execute(sa.text("ALTER TABLE users ADD COLUMN email_verified_at DATETIME"))
+            if users and "inbound_token" not in users:
+                conn.execute(sa.text("ALTER TABLE users ADD COLUMN inbound_token TEXT"))
+                # Backfill existing accounts so every user has a forwarding address.
+                conn.execute(
+                    sa.text(
+                        "UPDATE users SET inbound_token = lower(hex(randomblob(8))) "
+                        "WHERE inbound_token IS NULL OR inbound_token = ''"
+                    )
+                )
     except Exception as exc:  # noqa: BLE001 - deliberate: boot must survive
         print(f"WARNING: schema upgrade check failed: {exc}", flush=True)
 

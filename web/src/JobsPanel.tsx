@@ -40,6 +40,10 @@ export type Job = {
   status_history: JobStatusEntry[]
   resume_version_id: number | null
   sent_resume: string | null
+  cover_letter: string
+  last_contact_at: string | null
+  follow_up_due: boolean
+  days_since_contact: number | null
   created_at: string
   updated_at: string
 }
@@ -129,7 +133,7 @@ export function JobsPanel({
   const [importError, setImportError] = useState('')
   const [importWarnings, setImportWarnings] = useState<string[]>([])
 
-  const filter = (statusFilter ?? 'all') as JobStatus | 'all'
+  const filter = (statusFilter ?? 'all') as JobStatus | 'all' | 'followup'
   const debouncedSearch = useDebounced(search, 150)
 
   // React blocks javascript: URLs in JSX hrefs (a security measure), so the
@@ -359,18 +363,22 @@ export function JobsPanel({
   }
 
   const counts = useMemo(() => {
-    const base: Record<string, number> = { all: jobs?.length ?? 0 }
+    const base: Record<string, number> = { all: jobs?.length ?? 0, followup: 0 }
     for (const s of STATUSES) base[s] = 0
-    for (const j of jobs ?? []) base[j.status] = (base[j.status] ?? 0) + 1
+    for (const j of jobs ?? []) {
+      base[j.status] = (base[j.status] ?? 0) + 1
+      if (j.follow_up_due) base.followup += 1
+    }
     return base
   }, [jobs])
 
   const shown = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase()
     return (jobs ?? []).filter((j) => {
-      if (filter !== 'all' && j.status !== filter) return false
+      if (filter === 'followup' && !j.follow_up_due) return false
+      if (filter !== 'all' && filter !== 'followup' && j.status !== filter) return false
       if (!q) return true
-      return [j.title, j.company, j.source, j.notes, j.description]
+      return [j.title, j.company, j.source, j.notes, j.cover_letter, j.description]
         .join(' ')
         .toLowerCase()
         .includes(q)
@@ -670,6 +678,15 @@ export function JobsPanel({
               >
                 All <span className="chip-count">{counts.all}</span>
               </button>
+              <button
+                type="button"
+                className="chip-btn"
+                aria-pressed={filter === 'followup'}
+                onClick={() => onQueryChange({ status: 'followup' })}
+                title="Active applications with no recruiter contact for 7+ days"
+              >
+                Follow up <span className="chip-count">{counts.followup ?? 0}</span>
+              </button>
               {STATUSES.map((s) => (
                 <button
                   key={s}
@@ -726,6 +743,11 @@ export function JobsPanel({
                           )}
                           {j.source && <span className="muted">via {j.source}</span>}
                           <StatusPill status={j.status} />
+                          {j.follow_up_due && (
+                            <span className="pill pill-followup" title="No recruiter contact in 7+ days">
+                              Follow up · {j.days_since_contact}d
+                            </span>
+                          )}
                         </div>
                       </div>
 
@@ -1017,13 +1039,27 @@ function EditJobDialog({
   onCancel: () => void
   onSave: (data: Partial<Job>) => Promise<void>
 }) {
-  const [draft, setDraft] = useState({ title: '', company: '', source: '', url: '' })
+  const [draft, setDraft] = useState({
+    title: '',
+    company: '',
+    source: '',
+    url: '',
+    cover_letter: '',
+    last_contact: '',
+  })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
     if (job) {
-      setDraft({ title: job.title, company: job.company, source: job.source, url: job.url })
+      setDraft({
+        title: job.title,
+        company: job.company,
+        source: job.source,
+        url: job.url,
+        cover_letter: job.cover_letter ?? '',
+        last_contact: (job.last_contact_at ?? '').slice(0, 10),
+      })
       setError('')
     }
   }, [job])
@@ -1035,7 +1071,15 @@ function EditJobDialog({
     }
     setBusy(true)
     try {
-      await onSave({ ...draft, url: normalizeUrl(draft.url) })
+      const { last_contact, ...rest } = draft
+      void last_contact
+      await onSave({
+        ...rest,
+        url: normalizeUrl(draft.url),
+        last_contact_at: draft.last_contact
+          ? new Date(`${draft.last_contact}T12:00:00Z`).toISOString()
+          : null,
+      })
     } finally {
       setBusy(false)
     }
@@ -1093,6 +1137,42 @@ function EditJobDialog({
             />
           )}
         </Field>
+      </div>
+      <Field
+        label="Cover letter sent"
+        hint="Stored with this application, so you can answer “what did I send?” for the letter too."
+      >
+        {(p) => (
+          <textarea
+            {...p}
+            rows={5}
+            value={draft.cover_letter}
+            onChange={(e) => setDraft({ ...draft, cover_letter: e.target.value })}
+            maxLength={20000}
+            placeholder="Paste the cover letter you sent for this application…"
+          />
+        )}
+      </Field>
+      <div className="field-grid">
+        <Field label="Last recruiter contact" hint="Drives the follow-up nudge (7+ days = due).">
+          {(p) => (
+            <input
+              {...p}
+              type="date"
+              value={draft.last_contact}
+              onChange={(e) => setDraft({ ...draft, last_contact: e.target.value })}
+            />
+          )}
+        </Field>
+        <div className="field">
+          <span className="field-label" aria-hidden="true">&nbsp;</span>
+          <Button
+            size="sm"
+            onClick={() => setDraft({ ...draft, last_contact: new Date().toISOString().slice(0, 10) })}
+          >
+            Log contact today
+          </Button>
+        </div>
       </div>
     </ConfirmDialog>
   )

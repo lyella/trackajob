@@ -29,7 +29,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import JobPost, User
+from app.models import JobPost, Resume, ResumeVersion, User
 
 STATUS_ORDER = ["interested", "applied", "interview", "offer", "rejected", "closed"]
 # Progression order for the funnel. Rejected and closed are outcomes, not
@@ -37,6 +37,30 @@ STATUS_ORDER = ["interested", "applied", "interview", "offer", "rejected", "clos
 FUNNEL_ORDER = ["interested", "applied", "interview", "offer"]
 ACTIVE_STATUSES = {"applied", "interview", "offer"}
 POSITIVE = {"interview", "offer"}
+# An active application with no contact for this many days gets a follow-up nudge.
+FOLLOW_UP_DAYS = 7
+
+
+def follow_up_status(job: JobPost) -> tuple[bool, int | None]:
+    """(due, days_since_contact) from last_contact_at, falling back to the
+    newest status-history entry, then to updated_at. Only active statuses
+    (applied/interview/offer) can be due — a rejected application needs no
+    follow-up."""
+    if job.status not in ACTIVE_STATUSES:
+        return False, None
+    reference = job.last_contact_at
+    if reference is None:
+        stamps = []
+        for entry in _history(job):
+            when = _parse(str(entry.get("at") or ""))
+            if when:
+                stamps.append(when)
+        if stamps:
+            reference = max(stamps)
+    if reference is None:
+        reference = job.updated_at
+    days = (datetime.now(timezone.utc).replace(tzinfo=None) - reference).days if reference else None
+    return (days is not None and days >= FOLLOW_UP_DAYS), days
 
 
 def _parse(iso: str) -> datetime | None:
@@ -126,6 +150,51 @@ def compute_stats(db: Session, user: User) -> dict:
     months.reverse()
 
     active = sum(by_status[s] for s in ACTIVE_STATUSES)
+    followups_due = sum(1 for job in jobs if follow_up_status(job)[0])
+
+    # Per resume version: which version of the resume actually gets responses.
+    by_version: dict[int, dict] = {}
+    version_ids = {job.resume_version_id for job in jobs if job.resume_version_id}
+    labels: dict[int, str] = {}
+    if version_ids:
+        versions = db.execute(
+            select(ResumeVersion).where(ResumeVersion.id.in_(version_ids))
+        ).scalars().all()
+        for v in versions:
+            resume = db.get(Resume, v.resume_id)
+            if resume is not None and resume.user_id == user.id:
+                labels[v.id] = f"{resume.name} v{v.version}"
+    for job in jobs:
+        vid = job.resume_version_id
+        if not vid or vid not in labels:
+            continue
+        bucket = by_version.setdefault(
+            vid,
+            {"version": labels[vid], "tracked": 0, "applied": 0, "responded": 0, "offers": 0},
+        )
+        stages = {entry.get("status") for entry in _history(job)}
+        stages.add(job.status)
+        bucket["tracked"] += 1
+        if "applied" in stages:
+            bucket["applied"] += 1
+            if stages & POSITIVE:
+                bucket["responded"] += 1
+        if "offer" in stages:
+            bucket["offers"] += 1
+    per_version = []
+    for bucket in by_version.values():
+        per_version.append(
+            {
+                **bucket,
+                "response_rate": round(bucket["responded"] / bucket["applied"] * 100, 1)
+                if bucket["applied"]
+                else 0.0,
+                "offer_rate": round(bucket["offers"] / bucket["applied"] * 100, 1)
+                if bucket["applied"]
+                else 0.0,
+            }
+        )
+    per_version.sort(key=lambda b: (-b["tracked"], b["version"]))
 
     return {
         "totals": {
@@ -138,7 +207,9 @@ def compute_stats(db: Session, user: User) -> dict:
             "response_rate": round(responded / applied_jobs * 100, 1) if applied_jobs else 0.0,
             "offer_rate": round(offers / applied_jobs * 100, 1) if applied_jobs else 0.0,
             "with_resume": sum(1 for job in jobs if job.resume_version_id),
+            "followups_due": followups_due,
         },
+        "by_resume_version": per_version,
         "by_status": [
             {"status": status, "count": by_status.get(status, 0)} for status in STATUS_ORDER
         ],
@@ -195,6 +266,14 @@ def stats_to_csv(stats: dict) -> str:
     writer.writerow(["Company", "Count"])
     for row in stats["companies"]:
         writer.writerow([row["company"], row["count"]])
+    writer.writerow([])
+
+    writer.writerow(["Results by resume version sent"])
+    writer.writerow(["Resume version", "Tracked", "Applied", "Responded", "Offers", "Response %", "Offer %"])
+    for row in stats.get("by_resume_version", []):
+        writer.writerow(
+            [row["version"], row["tracked"], row["applied"], row["responded"], row["offers"], row["response_rate"], row["offer_rate"]]
+        )
     writer.writerow([])
 
     writer.writerow(["Applications saved per week"])

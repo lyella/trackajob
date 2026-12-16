@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   api,
+  defaultStyle,
   errorMessage,
   parseResume,
   ResumeContent,
   ResumeDetail,
+  ResumeFont,
+  ResumeStyle,
   ResumeVersionMeta,
 } from './types'
 import { formatDateTime, relativeTime } from './format'
@@ -109,6 +112,333 @@ function AtsPanel({ content }: { content: ResumeContent }) {
   )
 }
 
+/** The export style: font, sizes, spacing, margins, colours, icons. Saved
+ * with the content (autosave), so every version keeps the look it was sent
+ * with. The live preview mirrors these settings exactly. */
+function StylePanel({
+  style,
+  onChange,
+}: {
+  style: ResumeStyle
+  onChange: (patch: Partial<ResumeStyle>) => void
+}) {
+  const sizeOptions = (values: number[], unit: string) =>
+    values.map((v) => (
+      <option key={v} value={v}>
+        {v}
+        {unit}
+      </option>
+    ))
+  return (
+    <section className="form-section">
+      <div className="form-section-head">
+        <h2>Style — PDF &amp; DOCX</h2>
+      </div>
+      <div className="form-section-body">
+        <div className="field-grid">
+          <Field label="Font">
+            {(p) => (
+              <select
+                {...p}
+                value={style.font}
+                onChange={(e) => onChange({ font: e.target.value as ResumeFont })}
+              >
+                <option value="sans">Sans (Arial)</option>
+                <option value="serif">Serif</option>
+                <option value="mono">Mono</option>
+              </select>
+            )}
+          </Field>
+          <Field label="Body size">
+            {(p) => (
+              <select
+                {...p}
+                value={style.base_size}
+                onChange={(e) => onChange({ base_size: Number(e.target.value) })}
+              >
+                {sizeOptions([9, 10, 11, 12, 13], ' pt')}
+              </select>
+            )}
+          </Field>
+          <Field label="Name size">
+            {(p) => (
+              <select
+                {...p}
+                value={style.name_size}
+                onChange={(e) => onChange({ name_size: Number(e.target.value) })}
+              >
+                {sizeOptions([14, 16, 18, 20, 22, 24], ' pt')}
+              </select>
+            )}
+          </Field>
+          <Field label="Heading size">
+            {(p) => (
+              <select
+                {...p}
+                value={style.heading_size}
+                onChange={(e) => onChange({ heading_size: Number(e.target.value) })}
+              >
+                {sizeOptions([10, 11, 11.5, 12, 13, 14, 15], ' pt')}
+              </select>
+            )}
+          </Field>
+          <Field label="Line spacing">
+            {(p) => (
+              <select
+                {...p}
+                value={style.line_height}
+                onChange={(e) => onChange({ line_height: Number(e.target.value) })}
+              >
+                {[1.2, 1.35, 1.5, 1.65, 1.8].map((v) => (
+                  <option key={v} value={v}>
+                    ×{v}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          <Field label="Section gap">
+            {(p) => (
+              <select
+                {...p}
+                value={style.section_gap}
+                onChange={(e) => onChange({ section_gap: Number(e.target.value) })}
+              >
+                {sizeOptions([0, 3, 6, 10], ' mm')}
+              </select>
+            )}
+          </Field>
+          <Field label="Page margins">
+            {(p) => (
+              <select
+                {...p}
+                value={style.margins_mm}
+                onChange={(e) => onChange({ margins_mm: Number(e.target.value) })}
+              >
+                {sizeOptions([10, 15, 20, 25], ' mm')}
+              </select>
+            )}
+          </Field>
+        </div>
+
+        <div className="field-grid field-grid-narrow">
+          <Field label="Text colour">
+            {(p) => (
+              <div className="color-field">
+                <input
+                  {...p}
+                  type="color"
+                  value={style.color}
+                  onChange={(e) => onChange({ color: e.target.value })}
+                  aria-label="Text colour picker"
+                />
+                <input
+                  value={style.color}
+                  onChange={(e) => {
+                    if (/^#[0-9a-fA-F]{0,6}$/.test(e.target.value)) onChange({ color: e.target.value })
+                  }}
+                  aria-label="Text colour hex value"
+                  spellCheck={false}
+                />
+              </div>
+            )}
+          </Field>
+          <Field label="Accent colour (name, headings)">
+            {(p) => (
+              <div className="color-field">
+                <input
+                  {...p}
+                  type="color"
+                  value={style.accent}
+                  onChange={(e) => onChange({ accent: e.target.value })}
+                  aria-label="Accent colour picker"
+                />
+                <input
+                  value={style.accent}
+                  onChange={(e) => {
+                    if (/^#[0-9a-fA-F]{0,6}$/.test(e.target.value)) onChange({ accent: e.target.value })
+                  }}
+                  aria-label="Accent colour hex value"
+                  spellCheck={false}
+                />
+              </div>
+            )}
+          </Field>
+        </div>
+
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={style.icons}
+            onChange={(e) => onChange({ icons: e.target.checked })}
+          />
+          Contact icons — brand marks like GitHub/LinkedIn, drawn as text glyphs so parsers still read them
+        </label>
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={style.one_page}
+            onChange={(e) => onChange({ one_page: e.target.checked })}
+          />
+          One page only — on export, sizes, spacing and margins step down automatically until the
+          resume fits a single A4 page
+        </label>
+        <p className="field-hint">
+          The sheet on the right mirrors these settings — the export looks like it. The
+          default is the plain ATS-safe look; the ATS check warns if a colour is too light
+          to parse reliably.
+        </p>
+      </div>
+    </section>
+  )
+}
+
+/** In-app preview of the actual export files: the PDF embedded live, and the
+ * DOCX shown as its rendered first page (browsers cannot render .docx; the
+ * PNG is the same layout engine output). The PDF tab renders every page of the
+ * actual exported PDF as an image, so the preview works even in browsers that
+ * cannot display a PDF inside an iframe (Safari, most mobile browsers). */
+function PreviewDialog({
+  open,
+  onClose,
+  hrefs,
+}: {
+  open: boolean
+  onClose: () => void
+  hrefs: {
+    pdf: string
+    docx: string
+    png: string
+    jpg: string
+    pages: string
+    pngPage: (n: number) => string
+  }
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const [tab, setTab] = useState<'pdf' | 'docx' | 'png' | 'jpg'>('pdf')
+  const [pageCount, setPageCount] = useState<number | null>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (open && !el.open) el.showModal()
+    if (!open && el.open) el.close()
+  }, [open])
+  useEffect(() => {
+    if (!open) return
+    setPageCount(null)
+    fetch(hrefs.pages)
+      .then((r) => (r.ok ? r.json() : { pages: 1 }))
+      .then((j) => setPageCount(Math.max(1, Number(j.pages) || 1)))
+      .catch(() => setPageCount(1))
+  }, [open, hrefs.pages])
+  return (
+    <dialog
+      ref={ref}
+      className="confirm preview-dialog"
+      aria-labelledby="preview-title"
+      onCancel={onClose}
+      onClick={(e) => {
+        if (e.target === ref.current) onClose()
+      }}
+    >
+      <h2 id="preview-title">Export preview</h2>
+      <div className="filter-chips" role="tablist" aria-label="Format">
+        <button
+          type="button"
+          className="chip-btn"
+          role="tab"
+          aria-selected={tab === 'pdf'}
+          aria-pressed={tab === 'pdf'}
+          onClick={() => setTab('pdf')}
+        >
+          PDF
+        </button>
+        <button
+          type="button"
+          className="chip-btn"
+          role="tab"
+          aria-selected={tab === 'docx'}
+          aria-pressed={tab === 'docx'}
+          onClick={() => setTab('docx')}
+        >
+          DOCX
+        </button>
+        <button
+          type="button"
+          className="chip-btn"
+          role="tab"
+          aria-selected={tab === 'png'}
+          aria-pressed={tab === 'png'}
+          onClick={() => setTab('png')}
+        >
+          PNG
+        </button>
+        <button
+          type="button"
+          className="chip-btn"
+          role="tab"
+          aria-selected={tab === 'jpg'}
+          aria-pressed={tab === 'jpg'}
+          onClick={() => setTab('jpg')}
+        >
+          JPG
+        </button>
+      </div>
+      {tab === 'pdf' ? (
+        <div className="preview-frame preview-pages" aria-label="PDF preview">
+          {pageCount === null ? (
+            <p className="muted small" style={{ padding: '1rem' }}>
+              Rendering the exported PDF…
+            </p>
+          ) : (
+            Array.from({ length: pageCount }, (_, i) => (
+              <img
+                key={i}
+                className="preview-page"
+                src={hrefs.pngPage(i + 1)}
+                alt={`Page ${i + 1} of the exported PDF`}
+              />
+            ))
+          )}
+        </div>
+      ) : tab === 'docx' ? (
+        <>
+          <img
+            className="preview-frame preview-img"
+            src={hrefs.png}
+            alt="Rendered first page of the resume"
+          />
+          <p className="small muted" style={{ marginTop: '0.5rem' }}>
+            Browsers can't render .docx, so this is the rendered page image — the DOCX uses
+            the same layout, content and style with real Word heading/list styles.
+          </p>
+        </>
+      ) : (
+        <img
+          className="preview-frame preview-img"
+          src={tab === 'png' ? hrefs.png : hrefs.jpg}
+          alt={`Rendered first page of the resume (${tab.toUpperCase()})`}
+        />
+      )}
+      <div className="dialog-actions">
+        <a className="btn btn-sm" href={hrefs.pdf} download>
+          PDF
+        </a>
+        <a className="btn btn-sm" href={hrefs.docx} download>
+          DOCX
+        </a>
+        <a className="btn btn-sm" href={hrefs.png} download>
+          PNG
+        </a>
+        <a className="btn btn-sm" href={hrefs.jpg} download>
+          JPG
+        </a>
+        <Button onClick={onClose}>Close</Button>
+      </div>
+    </dialog>
+  )
+}
+
 export function ResumeEditor({
   resumeId,
   onClose,
@@ -128,6 +458,7 @@ export function ResumeEditor({
   const [savingVersion, setSavingVersion] = useState(false)
   const [confirmLeave, setConfirmLeave] = useState(false)
   const [revertingTo, setRevertingTo] = useState<ResumeVersionMeta | null>(null)
+  const [previewOpen, setPreviewOpen] = useState(false)
 
   const timer = useRef<number | undefined>(undefined)
   // The content we know is persisted. Compared on unload and before leaving,
@@ -240,6 +571,9 @@ export function ResumeEditor({
 
   const set = (patch: Partial<ResumeContent>) => setContent({ ...content, ...patch })
 
+  const setStyle = (patch: Partial<ResumeStyle>) =>
+    set({ style: { ...(content.style ?? defaultStyle()), ...patch } })
+
   const move = <T,>(arr: T[], i: number, delta: number): T[] => {
     const j = i + delta
     if (j < 0 || j >= arr.length) return arr
@@ -292,8 +626,14 @@ export function ResumeEditor({
     }
   }
 
-  const exportHref = (fmt: 'pdf' | 'docx', version?: number) =>
-    `/api/resumes/${detail.id}/export/${fmt}${version ? `?version=${version}` : ''}`
+  // inline=1 makes the API serve the file for rendering (preview iframe/img);
+  // without it the response is an attachment, which browsers download instead.
+  const exportHref = (fmt: 'pdf' | 'docx' | 'png' | 'jpg', version?: number, inline = false) => {
+    const q: string[] = []
+    if (version) q.push(`version=${version}`)
+    if (inline) q.push('inline=1')
+    return `/api/resumes/${detail.id}/export/${fmt}${q.length ? `?${q.join('&')}` : ''}`
+  }
 
   return (
     <div className="editor">
@@ -318,11 +658,20 @@ export function ResumeEditor({
         </div>
 
         <div className="editor-bar-actions">
+          <Button size="sm" onClick={() => setPreviewOpen(true)}>
+            Preview
+          </Button>
           <a className="btn btn-sm" href={exportHref('pdf')} download>
-            Export PDF
+            PDF
           </a>
           <a className="btn btn-sm" href={exportHref('docx')} download>
-            Export DOCX
+            DOCX
+          </a>
+          <a className="btn btn-sm" href={exportHref('png')} download>
+            PNG
+          </a>
+          <a className="btn btn-sm" href={exportHref('jpg')} download>
+            JPG
           </a>
           <Button
             size="sm"
@@ -335,6 +684,20 @@ export function ResumeEditor({
           </Button>
         </div>
       </header>
+
+      <PreviewDialog
+        open={previewOpen}
+        onClose={() => setPreviewOpen(false)}
+        hrefs={{
+          pdf: exportHref('pdf', undefined, true),
+          docx: exportHref('docx', undefined, true),
+          png: exportHref('png', undefined, true),
+          jpg: exportHref('jpg', undefined, true),
+          pages: `/api/resumes/${detail.id}/export/pages`,
+          pngPage: (n) =>
+            `/api/resumes/${detail.id}/export/png?inline=1&dpi=150&page=${n}`,
+        }}
+      />
 
       <div className="editor-layout">
         <div className="editor-form">
@@ -446,6 +809,8 @@ export function ResumeEditor({
               </div>
             </div>
           </section>
+
+          <StylePanel style={content.style ?? defaultStyle()} onChange={setStyle} />
 
           <section className="form-section">
             <div className="form-section-head">

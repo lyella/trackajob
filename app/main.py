@@ -6,7 +6,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import get_settings
 from app.db import Base, get_engine
-from app.routes import auth, exports, health, imports, jobs, resumes, tailor
+from app.routes import auth, exports, health, imports, inbound, jobs, resumes, tailor
 
 
 @asynccontextmanager
@@ -35,6 +35,7 @@ def create_app() -> FastAPI:
     application.include_router(exports.router)
     application.include_router(tailor.router)
     application.include_router(imports.router)
+    application.include_router(inbound.router)
 
     # Serve the built frontend (web/dist) from the same function, so the
     # app runs on one domain with no CORS setup. Vercel promotes these files

@@ -8,6 +8,10 @@ from pathlib import Path
 
 TEST_DB = Path(tempfile.gettempdir()) / f"trackajob_test_{uuid.uuid4().hex[:8]}.db"
 os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB}"
+# The tailor tests stub app.tailoring.call_chat_completion per test, so this
+# key is never sent anywhere — it only satisfies the route's "is an LLM
+# configured" check. Set before app modules import because settings cache.
+os.environ.setdefault("LLM_API_KEY", "test-stub-key")
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

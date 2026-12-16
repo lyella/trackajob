@@ -1,7 +1,7 @@
 /* TrackAJob — "the red thread" design system, after akaiito.ai.
 
    The language: warm paper (#ecebe5), near-black ink (#111113), one red
-   accent (#e4322b) that behaves like a thread — a wavy line under the header,
+   accent (#1f4fd8) that behaves like a thread — a wavy line under the header,
    a hand-drawn squiggle under page titles, offset shadows on buttons.
    Surfaces are drawn, not rendered: 2px ink outlines with wobbly
    "marker" radii and hard offset shadows, so the UI looks sketched by
@@ -28,12 +28,12 @@
   --rule: #d5d2c6;
   --rule-strong: #111113;
 
-  /* The red thread: the single accent. */
-  --accent: #e4322b;
-  --accent-soft: #f8e3e1;
+  /* The blue thread: the single accent. */
+  --accent: #1f4fd8;
+  --accent-soft: #e3eafc;
   --accent-ink: #ffffff;
 
-  /* Semantic (danger shares the accent red; success/warning stay quiet) */
+  /* Semantic (danger stays red; success/warning stay quiet) */
   --danger: #e4322b;
   --danger-soft: #f8e3e1;
   --success: #1e7a4c;
@@ -48,6 +48,8 @@
   --st-offer: #1e7a4c;
   --st-rejected: #e4322b;
   --st-closed: #6b6355;
+  --amber: #b45309;
+  --amber-soft: #f7e8d4;
 
   /* Structure: outlines are rings (box-shadow), shadows are hard offsets */
   --bw: 2px;
@@ -68,10 +70,10 @@
   --shadow-accent: var(--ring), 4px 4px 0 var(--accent);
 
   /* The red thread: a repeating hand wave used under the header. */
-  --thread: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 12' preserveAspectRatio='none'%3E%3Cpath d='M0 6 C 20 1, 40 11, 60 6 S 100 1, 120 6' fill='none' stroke='%23e4322b' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  --thread: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 12' preserveAspectRatio='none'%3E%3Cpath d='M0 6 C 20 1, 40 11, 60 6 S 100 1, 120 6' fill='none' stroke='%231f4fd8' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E");
 
   /* A hand-drawn squiggle underline (the reference's "hl" stroke), red. */
-  --hl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 12' preserveAspectRatio='none'%3E%3Cpath d='M3 7 C 20 2, 34 11, 52 6 S 86 2, 100 7 S 112 9, 117 5' fill='none' stroke='%23e4322b' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E");
+  --hl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 12' preserveAspectRatio='none'%3E%3Cpath d='M3 7 C 20 2, 34 11, 52 6 S 86 2, 100 7 S 112 9, 117 5' fill='none' stroke='%231f4fd8' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E");
 
   /* Faint paper grain on the desk background only. */
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
@@ -107,9 +109,9 @@
   --rule: #34343a;
   --rule-strong: #ecebe5;
 
-  --accent: #ff4438;
-  --accent-soft: #3a1d1b;
-  --accent-ink: #ffffff;
+  --accent: #8aa6ff;
+  --accent-soft: #1d2a4d;
+  --accent-ink: #0d1120;
 
   --danger: #ff4438;
   --danger-soft: #3a1d1b;
@@ -124,6 +126,8 @@
   --st-offer: #4cb98a;
   --st-rejected: #ff4438;
   --st-closed: #a09d92;
+  --amber: #e8a33d;
+  --amber-soft: #3d3220;
 
   --hard: #000000;
 
@@ -131,8 +135,8 @@
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
 
   /* The thread stays red on dark; the squiggle brightens. */
-  --thread: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 12' preserveAspectRatio='none'%3E%3Cpath d='M0 6 C 20 1, 40 11, 60 6 S 100 1, 120 6' fill='none' stroke='%23ff4438' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E");
-  --hl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 12' preserveAspectRatio='none'%3E%3Cpath d='M3 7 C 20 2, 34 11, 52 6 S 86 2, 100 7 S 112 9, 117 5' fill='none' stroke='%23ff4438' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E");
+  --thread: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 12' preserveAspectRatio='none'%3E%3Cpath d='M0 6 C 20 1, 40 11, 60 6 S 100 1, 120 6' fill='none' stroke='%238aa6ff' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  --hl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 12' preserveAspectRatio='none'%3E%3Cpath d='M3 7 C 20 2, 34 11, 52 6 S 86 2, 100 7 S 112 9, 117 5' fill='none' stroke='%238aa6ff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 
 /* ---------------- Base ---------------- */
@@ -808,6 +812,13 @@ textarea::placeholder {
 .pill-rejected { color: var(--st-rejected); }
 .pill-closed { color: var(--st-closed); }
 
+/* Follow-up nudge: amber stands out from the status colours without using
+   the danger red, which is reserved for rejected. */
+.pill-followup {
+  color: var(--amber);
+  background: var(--amber-soft);
+}
+
 /* ---------------- Toolbar ---------------- */
 
 .toolbar {
@@ -1137,51 +1148,126 @@ textarea::placeholder {
 
 .row-fields .field { flex: 1; }
 
+/* Style panel controls */
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  cursor: pointer;
+  width: fit-content;
+}
+
+.checkbox input {
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0;
+  accent-color: var(--accent);
+  box-shadow: none;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.color-field {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.color-field input[type='color'] {
+  width: 2.7rem;
+  height: 2.3rem;
+  padding: 0.15rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.color-field input:not([type='color']) {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  text-transform: lowercase;
+}
+
 .preview-column {
   position: sticky;
   top: 5.5rem;
   min-width: 0;
 }
 
-/* The resume preview is a sheet of paper. It deliberately uses document
-   fonts and no app chrome: it must look exactly like what the ATS receives. */
+/* The resume preview is a sheet of paper. No app chrome: it must look
+   exactly like what the ATS receives. The sheet stays white in both themes,
+   but its type, sizes, spacing, margins and colours mirror the export's
+   style settings via the --rt-* variables set inline by ResumePreview. */
 .rt-page {
   background: #ffffff;
-  color: #111111;
+  color: var(--rt-color, #111111);
   border: var(--bw) solid #111111;
   border-radius: 2px;
-  padding: 2.2rem 2.4rem;
+  padding: var(--rt-pad, 2.2rem 2.4rem);
   min-height: 40rem;
   box-shadow: 9px 9px 0 rgb(17 17 19 / 0.9);
-  font-family: var(--font-doc);
-  font-size: 0.82rem;
-  line-height: 1.45;
+  font-family: var(--rt-font, var(--font-doc));
+  font-size: var(--rt-base, 0.82rem);
+  line-height: var(--rt-lh, 1.45);
   word-break: break-word;
 }
 
 .rt-page h1 {
   margin: 0 0 0.3rem;
-  font-size: 1.5rem;
-  color: #111111;
-  font-family: var(--font-doc);
+  font-size: var(--rt-name, 1.5rem);
+  color: var(--rt-accent, #111111);
+  font-family: var(--rt-font, var(--font-doc));
   font-weight: 700;
   letter-spacing: 0;
 }
 
-.rt-contact { margin: 0.1rem 0; font-size: 0.78rem; color: #333333; }
+.rt-contact { margin: 0.1rem 0; font-size: 0.95em; color: var(--rt-color, #333333); }
+
+/* One-page mode: the sheet becomes a real A4 frame (210:297) and clips at the
+   page edge, so what you see is exactly one page. */
+.rt-page.rt-onepage {
+  min-height: 0;
+  aspect-ratio: 210 / 297;
+  height: auto;
+  overflow: hidden;
+}
+
+.rt-fit {
+  margin: 0.6rem 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.rt-fit[data-ok='true'] { color: var(--success); }
+.rt-fit[data-ok='false'] { color: var(--warning); }
+
+/* Brand/contact icons in the preview: inline SVG, current colour. */
+.rt-ico {
+  width: 0.92em;
+  height: 0.92em;
+  fill: var(--rt-accent, #111111);
+  display: inline-block;
+  vertical-align: -0.1em;
+  margin-right: 0.18em;
+}
 
 .rt-section h2 {
-  margin: 0.9rem 0 0.2rem;
-  font-size: 0.78rem;
+  margin: var(--rt-gap, 0.9rem) 0 0.2rem;
+  font-size: var(--rt-head, 0.78rem);
   letter-spacing: 0.08em;
-  color: #111111;
-  font-family: var(--font-doc);
+  color: var(--rt-accent, #111111);
+  font-family: var(--rt-font, var(--font-doc));
   font-weight: 700;
 }
 
-.rt-section hr { border: none; border-top: 1px solid #555555; margin: 0 0 0.4rem; }
+.rt-section hr { border: none; border-top: 1px solid var(--rt-accent, #555555); margin: 0 0 0.4rem; }
 .rt-entry { margin: 0.5rem 0; }
-.rt-dates { color: #444444; font-size: 0.78rem; font-style: italic; }
+.rt-dates { color: var(--rt-color, #444444); opacity: 0.8; font-size: 0.95em; font-style: italic; }
 .rt-entry ul { margin: 0.2rem 0 0; padding-left: 1.1rem; }
 .rt-entry li { margin: 0.1rem 0; }
 
@@ -2046,6 +2132,47 @@ dialog.confirm p {
   justify-content: flex-end;
   gap: 0.55rem;
   margin-top: 1.35rem;
+  flex-wrap: wrap;
+}
+
+/* Export preview dialog */
+.preview-dialog {
+  width: min(46rem, calc(100vw - 2rem));
+}
+
+.preview-dialog .filter-chips { margin: 0.9rem 0; }
+
+.preview-frame {
+  width: 100%;
+  height: 62vh;
+  border: var(--bw) solid var(--rule-strong);
+  border-radius: var(--r-md);
+  background: #ffffff;
+  box-shadow: var(--shadow-sm);
+}
+
+.preview-img {
+  height: auto;
+  max-height: 62vh;
+  object-fit: contain;
+}
+
+/* PDF tab: every page of the exported PDF, rendered server-side as images so
+   the preview does not depend on the browser's PDF plugin. */
+.preview-pages {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem;
+}
+
+.preview-page {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-sm);
+  background: #ffffff;
 }
 
 /* ---------------- Misc ---------------- */
@@ -2572,6 +2699,53 @@ dialog.confirm p {
   padding: 0.35rem 0;
   border-bottom: 1px solid var(--rule);
   font-size: 0.83rem;
+}
+
+/* Per-resume-version results table on the statistics page */
+.version-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.version-table th {
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  padding: 0.3rem 0.6rem 0.4rem 0;
+  border-bottom: var(--bw) solid var(--rule-strong);
+}
+
+.version-table td {
+  padding: 0.4rem 0.6rem 0.4rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.version-table th.tabular,
+.version-table td.tabular {
+  text-align: right;
+}
+
+/* Recruiter email sync address in the account dialog */
+.inbound-sync {
+  border-top: 1px solid var(--rule);
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.inbound-address {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  padding: 0.3rem 0.55rem;
+  border: 1px dashed var(--rule-strong);
+  border-radius: var(--r-sm);
+  background: var(--card);
+  word-break: break-all;
 }
 
 /* ---------------- Print: statistics report ---------------- */

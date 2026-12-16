@@ -58,3 +58,11 @@ thread":
   text-bearing elements.
 - `docs/guidelines.md` section 5 documents the same rules for day-to-day
   work; this ADR records why the direction changed.
+
+## Amendment: accent colour changed from red to blue
+
+The accent (`--accent`) moved from red `#e4322b` to royal blue `#1f4fd8`
+(dark theme `#8aa6ff`); the thread wave, title squiggles, primary buttons,
+active nav pill, logo sticker and focus ring all follow the token. Danger and
+the "rejected" status stay red — red is reserved for destructive/negative
+meaning, blue is the brand. The file name keeps "red-thread" for history.

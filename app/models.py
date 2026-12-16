@@ -1,3 +1,4 @@
+import secrets
 from datetime import datetime, timezone
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
@@ -83,6 +84,13 @@ class User(Base):
     # migration in db.ensure_schema_upgrades, so nobody is locked out.
     email_verified: Mapped[bool] = mapped_column(Boolean, default=False)
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Personal inbound address token (jobs+<token>@domain) for the recruiter-email
+    # sync: a mail provider webhook posts to /api/inbound/mail and the token in
+    # the recipient address identifies the account. Random per user, not a
+    # secret on its own — the webhook secret guards the endpoint.
+    inbound_token: Mapped[str] = mapped_column(
+        String(32), unique=True, default=lambda: secrets.token_hex(8)
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
@@ -158,6 +166,12 @@ class JobPost(Base):
     status_history: Mapped[str] = mapped_column(Text, default="[]")
     # Which resume version was sent for this application (M6 linkage).
     resume_version_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Cover letter text sent with this application, so "what did I send" is
+    # answered for letters as well as the resume.
+    cover_letter: Mapped[str] = mapped_column(Text, default="")
+    # Last time the user heard from / contacted the recruiter. Drives the
+    # follow-up nudge: active applications with no contact for 7+ days.
+    last_contact_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
 

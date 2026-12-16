@@ -3,6 +3,7 @@ status change appends to the history; the plan asks for timestamps on
 status changes, and the JSON history doubles as a change log for the UI."""
 
 import json
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
@@ -12,8 +13,19 @@ from app.db import get_db
 from app.deps import get_current_user
 from app.models import JobPost, Resume, ResumeVersion, User, utcnow
 from app.schemas import JobCreate, JobOut, JobStatusEntry, JobUpdate
+from app.stats import follow_up_status
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
+
+
+def _parse_iso(value: str) -> datetime:
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        raise HTTPException(status_code=422, detail="last_contact_at must be an ISO timestamp")
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone(timezone.utc).replace(tzinfo=None)
+    return parsed
 
 
 def _job_out(db: Session, job: JobPost) -> JobOut:
@@ -24,6 +36,7 @@ def _job_out(db: Session, job: JobPost) -> JobOut:
             resume = db.get(Resume, version.resume_id)
             if resume is not None:
                 sent_resume = f"{resume.name} v{version.version}"
+    due, days = follow_up_status(job)
     return JobOut(
         id=job.id,
         title=job.title,
@@ -36,6 +49,10 @@ def _job_out(db: Session, job: JobPost) -> JobOut:
         status_history=[JobStatusEntry(**e) for e in json.loads(job.status_history)],
         resume_version_id=job.resume_version_id,
         sent_resume=sent_resume,
+        cover_letter=job.cover_letter or "",
+        last_contact_at=job.last_contact_at.isoformat() if job.last_contact_at else None,
+        follow_up_due=due,
+        days_since_contact=days,
         created_at=job.created_at.isoformat(),
         updated_at=job.updated_at.isoformat(),
     )
@@ -62,6 +79,7 @@ def create_job(
         url=payload.url,
         description=payload.description,
         notes=payload.notes,
+        cover_letter=payload.cover_letter,
         status=payload.status,
         status_history=json.dumps([{"status": payload.status, "at": utcnow().isoformat()}]),
     )
@@ -107,6 +125,10 @@ def update_job(
         job.status = data["status"]
     if "notes" in data and data["notes"] is not None:
         job.notes = data["notes"]
+    if "cover_letter" in data and data["cover_letter"] is not None:
+        job.cover_letter = data["cover_letter"]
+    if "last_contact_at" in data:
+        job.last_contact_at = _parse_iso(data["last_contact_at"]) if data["last_contact_at"] else None
     if "resume_version_id" in data:
         version_id = data["resume_version_id"]
         if version_id is None:
@@ -123,7 +145,10 @@ def update_job(
     # updated_at is maintained by the model; the status history is the only
     # place the UI can read a real "last touched" time from, so an edit that
     # is not a status change still records a timestamped entry.
-    if any(k in data for k in ("title", "company", "source", "url", "description", "notes")):
+    if any(
+        k in data
+        for k in ("title", "company", "source", "url", "description", "notes", "cover_letter", "last_contact_at")
+    ):
         history = json.loads(job.status_history)
         history.append({"status": job.status, "at": utcnow().isoformat()})
         job.status_history = json.dumps(history)

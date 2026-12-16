@@ -20,10 +20,12 @@ import { Alert, Button, ConfirmDialog, Field, Icon, Loading, ToastProvider, useT
  */
 function PasswordDialog({
   open,
+  user,
   onClose,
   onDeleted,
 }: {
   open: boolean
+  user: User | null
   onClose: () => void
   onDeleted: () => void
 }) {
@@ -34,6 +36,7 @@ function PasswordDialog({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deletePassword, setDeletePassword] = useState('')
   const [deleting, setDeleting] = useState(false)
+  const [copiedInbound, setCopiedInbound] = useState(false)
 
   useEffect(() => {
     if (!open) {
@@ -143,6 +146,34 @@ function PasswordDialog({
         </p>
       )}
       {error && <Alert tone="error">{error}</Alert>}
+
+      {user?.inbound_address && (
+        <div className="inbound-sync">
+          <p className="small">
+            <strong>Recruiter email sync.</strong> Forward recruiter emails to your personal
+            address and the application status updates itself:
+          </p>
+          <div className="cluster" style={{ gap: '0.5rem' }}>
+            <code className="inbound-address">{user.inbound_address}</code>
+            <Button
+              size="sm"
+              onClick={() => {
+                void navigator.clipboard.writeText(user.inbound_address ?? '').then(() => {
+                  setCopiedInbound(true)
+                  window.setTimeout(() => setCopiedInbound(false), 3000)
+                })
+              }}
+            >
+              {copiedInbound ? 'Copied' : 'Copy'}
+            </Button>
+          </div>
+          <p className="small muted">
+            Set a forward rule in your mail account (or an inbound route at your mail provider)
+            to this address. Interview invites, offers and rejections move the matching
+            application; everything else is just logged in the notes.
+          </p>
+        </div>
+      )}
 
       <div className="danger-zone">
         <p className="small muted">
@@ -338,6 +369,7 @@ function Shell({
 
       <PasswordDialog
         open={passwordOpen}
+        user={user}
         onClose={() => setPasswordOpen(false)}
         onDeleted={() => {
           setPasswordOpen(false)
