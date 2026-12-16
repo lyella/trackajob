@@ -9,6 +9,7 @@ milestone plan, and docs/adr/ for decision records.
 
 | Document | Read it when |
 | --- | --- |
+| [docs/user-guide.md](docs/user-guide.md) | You want to use the app, screen by screen, with screenshots. |
 | [docs/eli5.md](docs/eli5.md) | You are new to this or to building software at all. Plain language, no jargon. |
 | [docs/guidelines.md](docs/guidelines.md) | You are about to write or review code. The rules, and why each one exists. |
 | [docs/adr/](docs/adr/) | You want to know why a decision was made. |

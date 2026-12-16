@@ -221,18 +221,19 @@ type and wait, type and close the tab, type and click Back.
 
 ## 5. Design rules
 
-The look is "the paperwork desk": cream paper with grain, ink-black rules,
-index cards with hard offset shadows, rubber-stamp status pills, and a
-highlighter swipe for anything that matters. Nothing is decorative: every
-2px rule marks a real boundary, every offset shadow says "this is a separate
-piece of paper". Avoid the generic-SaaS vocabulary (soft blurs, gradient
-accents, Inter, emoji icons) — the point is to look hand-assembled, not
-templated.
+The look is "the red thread", after akaiito.ai: warm paper (`#ecebe5`),
+near-black ink (`#111113`), and one red accent (`#e4322b`) that behaves like
+a thread — a wavy line under the header, a hand-drawn squiggle under page
+titles, red offset shadows on secondary buttons. Surfaces look sketched by
+hand: 2px ink outlines with wobbly marker radii (`--wobble` / `--wobble-lg`)
+and hard offset shadows. Nav is a black pill of white links. Avoid the
+generic-SaaS vocabulary (soft blurs, gradients, Inter, emoji icons).
 
-- **Every border marks a real boundary.** If a line does not separate
-  something, remove it.
-- **One accent colour.** Green ink for primary actions; status stamp colours
-  and the highlighter yellow are the only other hues.
+- **Every outline marks a real boundary.** Outlines are drawn as box-shadow
+  rings so they can carry the wobbly radius; shadows are hard offsets, never
+  blurs.
+- **One accent colour.** The red thread: primary actions, the active nav pill,
+  underlines, the header wave. Status stamp colours are the only other hues.
 - **The resume preview is the exception.** It stays in plain Arial on white
   with no app chrome, because it must look exactly like the file the ATS
   receives. Making it pretty would make it a lie.
@@ -246,15 +247,14 @@ Three families, each with one job:
 
 | Token | Family | Used for |
 | --- | --- | --- |
-| `--font-display` | Archivo, stretched wide (`font-stretch` 110–122%), weight 800–900 | Page titles (uppercase, highlighter swipe), card titles, stat numbers, dialog headings |
-| `--font-ui` | Instrument Sans | Body text, field hints |
-| `--font-mono` | Space Mono 700 | Labels, buttons, nav, metadata: timestamps, counts, version tags, eyebrows, stamps |
+| `--font-ui` / `--font-display` | Geist (600–650, tight tracking `-0.03em` to `-0.04em`) | Everything visible: body, buttons, huge page titles, card titles, stat numbers |
+| `--font-mono` | Geist Mono | Metadata only: timestamps, counts, version tags, eyebrows, stamps |
+| `--font-serif` | Times New Roman italic | Brand accent words (the login tagline, headline mark) — the one serif, red |
 
 **Readability beats character.** Titles originally used a high-contrast
-display serif (Instrument Serif). It looked distinctive at page-title size but
-its hairline strokes and small x-height made card titles *less* legible than
-the body text beneath them, which is backwards. Archivo has a large x-height,
-so it survives both poster sizes and card-title size.
+display serif (Instrument Serif); its hairline strokes made card titles *less*
+legible than the body text beneath them. Geist has a large x-height, so it
+survives both poster sizes and card-title size.
 
 If you change the display face, check it at **card-title size (~1.2rem)**, not
 just at page-title size. That is where display faces fail.

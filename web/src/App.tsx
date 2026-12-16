@@ -8,7 +8,7 @@ import { LoginScreen } from './LoginScreen'
 import { StatsScreen } from './StatsScreen'
 import { useRoute } from './router'
 import { ThemeProvider, ThemeToggle } from './theme'
-import { Alert, Button, ConfirmDialog, Field, Loading, ToastProvider, useToast } from './ui'
+import { Alert, Button, ConfirmDialog, Field, Icon, Loading, ToastProvider, useToast } from './ui'
 
 /** Password help for a signed-in user.
  *
@@ -280,7 +280,7 @@ function Shell({
           }}
         >
           <span className="brand-mark" aria-hidden="true">
-            T
+            <Icon name="knot" />
           </span>
           <span className="brand-name">TrackAJob</span>
         </a>
