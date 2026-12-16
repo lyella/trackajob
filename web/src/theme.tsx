@@ -22,7 +22,7 @@ function apply(theme: Theme) {
   root.dataset.theme = theme
   root.style.colorScheme = theme
   const meta = document.querySelector('meta[name="theme-color"]')
-  if (meta) meta.setAttribute('content', theme === 'dark' ? '#14140f' : '#f7f4ec')
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#161410' : '#f4efe2')
 }
 
 const ThemeContext = createContext<{ theme: Theme; toggle: () => void; setTheme: (t: Theme) => void }>(
@@ -79,7 +79,18 @@ export function ThemeToggle() {
       title={isDark ? 'Light mode' : 'Dark mode'}
     >
       <span className="theme-toggle-track" aria-hidden="true">
-        <span className="theme-toggle-thumb">{isDark ? '☾' : '☀'}</span>
+        <span className="theme-toggle-thumb">
+          {isDark ? (
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+              <path d="M20 13.5A8 8 0 0 1 10.5 4 7.5 7.5 0 1 0 20 13.5z" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+              <circle cx="12" cy="12" r="4.2" />
+              <path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5 5l1.7 1.7M17.3 17.3 19 19M19 5l-1.7 1.7M6.7 17.3 5 19" />
+            </svg>
+          )}
+        </span>
       </span>
     </button>
   )

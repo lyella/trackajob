@@ -221,19 +221,24 @@ type and wait, type and close the tab, type and click Back.
 
 ## 5. Design rules
 
-The look is "notebook and folder": paper surfaces, ruled lines, folder tabs,
-index cards, serif headings, mono labels. Minimalist means nothing decorative
-that does not carry meaning.
+The look is "the paperwork desk": cream paper with grain, ink-black rules,
+index cards with hard offset shadows, rubber-stamp status pills, and a
+highlighter swipe for anything that matters. Nothing is decorative: every
+2px rule marks a real boundary, every offset shadow says "this is a separate
+piece of paper". Avoid the generic-SaaS vocabulary (soft blurs, gradient
+accents, Inter, emoji icons) — the point is to look hand-assembled, not
+templated.
 
 - **Every border marks a real boundary.** If a line does not separate
   something, remove it.
-- **One accent colour.** Green ink for primary actions; status colours are the
-  only other hues.
-- **The resume preview is the exception.** It stays in plain Arial with no app
-  chrome, because it must look exactly like the file the ATS receives. Making
-  it pretty would make it a lie.
+- **One accent colour.** Green ink for primary actions; status stamp colours
+  and the highlighter yellow are the only other hues.
+- **The resume preview is the exception.** It stays in plain Arial on white
+  with no app chrome, because it must look exactly like the file the ATS
+  receives. Making it pretty would make it a lie.
 - **Motion is feedback, not decoration.** Transitions stay under 250 ms and
-  communicate a state change.
+  communicate a state change. Buttons physically press (offset shadow
+  collapses) rather than glow.
 
 ### Type
 
@@ -241,16 +246,15 @@ Three families, each with one job:
 
 | Token | Family | Used for |
 | --- | --- | --- |
-| `--font-display` | Bricolage Grotesque 600 | Page titles, card titles, stat numbers, dialog headings |
-| `--font-ui` | Inter | Body text, labels, buttons |
-| `--font-mono` | JetBrains Mono | Metadata: timestamps, counts, version tags, eyebrows |
+| `--font-display` | Archivo, stretched wide (`font-stretch` 110–122%), weight 800–900 | Page titles (uppercase, highlighter swipe), card titles, stat numbers, dialog headings |
+| `--font-ui` | Instrument Sans | Body text, field hints |
+| `--font-mono` | Space Mono 700 | Labels, buttons, nav, metadata: timestamps, counts, version tags, eyebrows, stamps |
 
 **Readability beats character.** Titles originally used a high-contrast
 display serif (Instrument Serif). It looked distinctive at page-title size but
 its hairline strokes and small x-height made card titles *less* legible than
-the body text beneath them, which is backwards. The replacement is a
-grotesque with a large x-height and open apertures, set at weight 600 with
-slightly negative tracking (`-0.02em` to `-0.025em`).
+the body text beneath them, which is backwards. Archivo has a large x-height,
+so it survives both poster sizes and card-title size.
 
 If you change the display face, check it at **card-title size (~1.2rem)**, not
 just at page-title size. That is where display faces fail.

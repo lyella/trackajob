@@ -268,7 +268,7 @@ export function StatsScreen() {
       </div>
 
       {!hasData ? (
-        <EmptyState glyph="▤" title="No data yet">
+        <EmptyState icon="chart" title="No data yet">
           Track a few applications and this page fills in: your funnel, where your
           applications come from, and how often you hear back.
         </EmptyState>
