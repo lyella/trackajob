@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root { color-scheme: light; }
+      body {
+        width: 300px;
+        margin: 0;
+        padding: 14px;
+        font: 13px/1.45 -apple-system, "Segoe UI", Roboto, sans-serif;
+        background: #fbfaf7;
+        color: #111113;
+      }
+      h1 { font-size: 14px; margin: 0 0 8px; }
+      label { display: block; font-size: 11px; color: #6b6355; margin: 8px 0 3px; }
+      input[type="url"] {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 6px 8px;
+        border: 1.5px solid #111113;
+        border-radius: 8px;
+        font: inherit;
+        background: #fff;
+      }
+      button {
+        width: 100%;
+        margin-top: 10px;
+        padding: 8px;
+        border: 1.5px solid #111113;
+        border-radius: 10px;
+        background: #1f4fd8;
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+        box-shadow: 2px 2px 0 #111113;
+      }
+      button:disabled { opacity: 0.6; cursor: default; }
+      #status { margin-top: 8px; font-size: 12px; min-height: 1.2em; }
+      #status.ok { color: #1e7a4c; }
+      #status.err { color: #e4322b; }
+      a { color: #1f4fd8; }
+    </style>
+  </head>
+  <body>
+    <h1>Save this job to TrackAJob</h1>
+    <label for="origin">Your TrackAJob address</label>
+    <input id="origin" type="url" placeholder="https://trackajob.shairaambrosio.com" />
+    <button id="save">Save job from this tab</button>
+    <div id="status" role="status"></div>
+    <script src="popup.js"></script>
+  </body>
+</html>

@@ -9,6 +9,7 @@ milestone plan, and docs/adr/ for decision records.
 
 | Document | Read it when |
 | --- | --- |
+| [docs/user-guide.md](docs/user-guide.md) | You want to use the app, screen by screen, with screenshots. |
 | [docs/eli5.md](docs/eli5.md) | You are new to this or to building software at all. Plain language, no jargon. |
 | [docs/guidelines.md](docs/guidelines.md) | You are about to write or review code. The rules, and why each one exists. |
 | [docs/adr/](docs/adr/) | You want to know why a decision was made. |
@@ -17,8 +18,24 @@ milestone plan, and docs/adr/ for decision records.
 
 - `app/` FastAPI backend (single Vercel Function; also serves the frontend)
 - `web/` React + TypeScript frontend, built with Vite
+- `extension/` Chrome extension: save a job post from any board in one click
 - `cli/` tailoring spike used on real applications until the in-app flow lands
 - `docs/` guidelines, the plain-language guide, and decision records
+- `.github/workflows/ci.yml` runs the backend tests and the frontend build on every push/PR
+
+## Features
+
+- Application pipeline with status history, notes, and per-application cover
+  letter and resume-version linkage ("which version did I send?")
+- Follow-up nudges: active applications with no recruiter contact for 7+
+  days are flagged and filterable
+- Statistics: funnel, response/offer rates, follow-ups due, and results
+  **per resume version**; CSV export
+- In-app preview and export of styled, ATS-safe PDF/DOCX/PNG/JPG
+- Recruiter email sync: forward mail to your personal inbound address and the
+  tracker updates itself (`/api/inbound/mail`, guarded by `INBOUND_MAIL_SECRET`)
+- Resume tailoring against a job post with anti-fabrication guardrails
+  (`LLM_API_KEY=mock` runs the whole flow without a real key)
 
 ## Local development
 

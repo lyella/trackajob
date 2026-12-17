@@ -233,7 +233,7 @@ export function ConfirmDialog({
 
 /* Hand-set inline SVGs, stroke style: no emoji, no icon font. */
 
-export type IconName = 'briefcase' | 'doc' | 'search' | 'chart' | 'sun' | 'moon'
+export type IconName = 'briefcase' | 'doc' | 'search' | 'chart' | 'sun' | 'moon' | 'knot'
 
 const ICON_PATHS: Record<IconName, ReactNode> = {
   briefcase: (
@@ -273,6 +273,12 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
       <path d="M20 13.5A8 8 0 0 1 10.5 4 7.5 7.5 0 1 0 20 13.5z" />
     </>
   ),
+  /* The brand knot: a lemniscate, drawn as one stroke. */
+  knot: (
+    <>
+      <path d="M7 12c0-2 1.6-3.6 3.6-3.6 2.9 0 4.9 7.2 7.8 7.2 2 0 3.6-1.6 3.6-3.6s-1.6-3.6-3.6-3.6c-2.9 0-4.9 7.2-7.8 7.2C8.6 15.6 7 14 7 12z" />
+    </>
+  ),
 }
 
 export function Icon({
@@ -288,7 +294,7 @@ export function Icon({
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.8"
+      strokeWidth={name === 'knot' ? 2.4 : 1.8}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { api, errorMessage, User } from './types'
 import { Captcha, resetCaptcha, useCaptchaConfig } from './captcha'
 import { ThemeToggle, useTheme } from './theme'
-import { Alert, Button, Field } from './ui'
+import { Alert, Button, Field, Icon } from './ui'
 
 type Mode = 'login' | 'signup' | 'forgot'
 
@@ -196,7 +196,7 @@ export function LoginScreen({
       <div className="auth-card">
         <div className="auth-brand">
           <span className="brand-mark" aria-hidden="true">
-            T
+            <Icon name="knot" />
           </span>
           <div>
             <h1 style={{ fontSize: '1.6rem' }}>

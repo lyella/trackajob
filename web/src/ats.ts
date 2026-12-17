@@ -170,16 +170,63 @@ export function auditResume(content: ResumeContent): Check[] {
     }
   }
 
+  // Style choices that can hurt parsing. The layout stays ATS-safe by
+  // construction, but light colours and symbol glyphs are real risks.
+  const style = content.style
+  if (style) {
+    const bodyContrast = contrastRatio(style.color)
+    if (bodyContrast < 4.5) {
+      checks.push({
+        id: 'color-contrast',
+        level: 'warn',
+        title: 'Text colour is light',
+        detail: `Contrast against white is ${bodyContrast.toFixed(1)}:1; below 4.5:1 some parsers and printouts drop it. Darken the text colour.`,
+      })
+    }
+    const accentContrast = contrastRatio(style.accent)
+    if (accentContrast < 3) {
+      checks.push({
+        id: 'accent-contrast',
+        level: 'warn',
+        title: 'Accent colour is very light',
+        detail: `Headings at ${accentContrast.toFixed(1)}:1 contrast can vanish in low-quality scans. Keep it darker.`,
+      })
+    }
+    if (style.icons) {
+      checks.push({
+        id: 'icons',
+        level: 'tip',
+        title: 'Contact icons are on',
+        detail:
+          'Brand icons (GitHub, LinkedIn…) are drawn as text glyphs in the PDF, never images, so parsers keep the link text — but if a board ever mangles them, turn this off.',
+      })
+    }
+  }
+
   return checks
+}
+
+/** WCAG contrast ratio of a #rrggbb colour against white. */
+function contrastRatio(hex: string): number {
+  const m = /^#([0-9a-fA-F]{6})$/.exec(hex.trim())
+  if (!m) return 21
+  const v = parseInt(m[1], 16)
+  const chan = (c: number) => {
+    const s = c / 255
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4)
+  }
+  const lum = 0.2126 * chan((v >> 16) & 255) + 0.7152 * chan((v >> 8) & 255) + 0.0722 * chan(v & 255)
+  return (1.0 + 0.05) / (lum + 0.05)
 }
 
 /** The fixed layout guarantees, shown to the user so they can trust the
  * export without having to check it themselves. */
 export const ATS_GUARANTEES = [
   'Single column, no tables or text boxes',
-  'Standard fonts that every parser reads',
+  'Embedded fonts, so every parser reads the text',
   'Real headings and list styles in DOCX',
   'Unicode text kept intact (accents, €, dashes)',
+  'Icons are text glyphs, never images',
   'Same content in the PDF and the DOCX',
 ]
 

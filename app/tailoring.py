@@ -105,8 +105,16 @@ def _base_vocabulary(base_resume: dict) -> set:
 
 
 def call_chat_completion(resume: dict, job_text: str, prompt: str) -> tuple[dict, dict]:
-    """The injectable LLM boundary: tests stub this, production hits the API."""
+    """The injectable LLM boundary: tests stub this, production hits the API.
+
+    Setting LLM_API_KEY=mock selects a deterministic local provider that echoes
+    the base resume back with a note, so the whole tailor flow can be exercised
+    (locally and in CI) without spending tokens or holding a key."""
     settings = get_settings()
+    if settings.llm_api_key == "mock":
+        mock = dict(resume)
+        mock["tailor_notes"] = "mock provider: returned the base resume unchanged"
+        return mock, {"prompt_tokens": 0, "completion_tokens": 0}
     user_message = (
         "BASE RESUME:\n"
         + json.dumps(resume, ensure_ascii=False)

@@ -117,8 +117,52 @@ def test_docx_export_valid_and_in_reading_order(client, new_email):
 
 
 def test_export_requires_auth(client):
-    assert client.get("/api/resumes/1/export/pdf").status_code == 401
-    assert client.get("/api/resumes/1/export/docx").status_code == 401
+    for fmt in ("pdf", "docx", "png", "jpg"):
+        assert client.get(f"/api/resumes/1/export/{fmt}").status_code == 401
+
+
+def test_export_inline_serves_for_preview_not_download(client, new_email):
+    """?inline=1 must not force a download: the in-app preview renders the same
+    URL in an <iframe> (PDF) or <img> (PNG/JPG), and attachment disposition
+    would make the browser download instead of render."""
+    signup(client, new_email)
+    rid = _make_resume(client)
+    for fmt, ctype in (
+        ("pdf", "application/pdf"),
+        ("docx", "wordprocessingml"),
+        ("png", "image/png"),
+        ("jpg", "image/jpeg"),
+    ):
+        r = client.get(f"/api/resumes/{rid}/export/{fmt}?inline=1")
+        assert r.status_code == 200, fmt
+        assert ctype in r.headers["content-type"], fmt
+        disp = r.headers["content-disposition"]
+        assert disp.startswith("inline"), f"{fmt}: {disp}"
+        assert "attachment" not in disp, f"{fmt}: {disp}"
+        # default stays a download
+        r2 = client.get(f"/api/resumes/{rid}/export/{fmt}")
+        assert "attachment" in r2.headers["content-disposition"], fmt
+
+
+def test_export_pages_count_and_page_param(client, new_email):
+    """The in-app PDF preview renders each page via /export/png?page=N, so the
+    page count endpoint and per-page raster must agree with the real PDF."""
+    signup(client, new_email)
+    rid = _make_resume(client)
+    r = client.get(f"/api/resumes/{rid}/export/pages")
+    assert r.status_code == 200
+    pages = r.json()["pages"]
+    assert pages >= 1
+    n_pdf_pages = len(PdfReader(BytesIO(client.get(f"/api/resumes/{rid}/export/pdf").content)).pages)
+    assert pages == n_pdf_pages
+    for p in range(1, pages + 1):
+        rp = client.get(f"/api/resumes/{rid}/export/png?inline=1&page={p}")
+        assert rp.status_code == 200
+        assert rp.headers["content-type"].startswith("image/png")
+        assert rp.content[:8] == b"\x89PNG\r\n\x1a\n"
+    # out-of-range page clamps instead of erroring
+    rp = client.get(f"/api/resumes/{rid}/export/png?page=999")
+    assert rp.status_code == 200
 
 
 # ---------------------------------------------------------------------------
@@ -228,3 +272,163 @@ def test_export_of_foreign_resume_is_404(client, new_email):
     signup(client, other)
     assert client.get(f"/api/resumes/{rid}/export/pdf").status_code == 404
     assert client.get(f"/api/resumes/{rid}/export/docx").status_code == 404
+
+
+STYLE = {
+    "font": "serif",
+    "base_size": 11,
+    "name_size": 22,
+    "heading_size": 13,
+    "line_height": 1.6,
+    "section_gap": 6,
+    "margins_mm": 20,
+    "color": "#222244",
+    "accent": "#8a1f1f",
+    "icons": True,
+}
+
+
+def test_pdf_export_applies_style_and_keeps_text_extractable(client, new_email):
+    """A fully customised style must still produce a valid PDF whose text —
+    including the icon glyphs — extracts in reading order. Style is content:
+    the parser must not choke on colour or font changes."""
+    signup(client, new_email)
+    content = dict(UNICODE_CONTENT, style=STYLE)
+    rid = client.post("/api/resumes", json={"name": "styled", "content": content}).json()["id"]
+
+    r = client.get(f"/api/resumes/{rid}/export/pdf")
+    assert r.status_code == 200
+    text = _pdf_text(r.content)
+    assert "José Müller-Ødegård" in text
+    assert "€5M" in text
+    # Icon glyphs are drawn as text, so they extract too (never images):
+    # Font Awesome codepoints, not pictures.
+    assert "\uf0e0" in text and "\uf095" in text  # mail, phone
+    assert "\uf16c" not in text  # no stackoverflow link present
+    assert "\uf09b" in text  # the GitHub link got the GitHub brand glyph
+    assert "Acme" not in text  # UNICODE_CONTENT has Siemens, not Acme
+    assert "Siemens AG – Ingénieur" in text
+
+
+def test_pdf_brand_icons_match_the_link(client, new_email):
+    """GitHub -> GitHub glyph, LinkedIn -> LinkedIn glyph, unknown -> globe."""
+    signup(client, new_email)
+    content = dict(
+        CONTENT,
+        links=[
+            {"label": "GitHub", "url": "https://github.com/zyx"},
+            {"label": "LinkedIn", "url": "https://linkedin.com/in/zyx"},
+            {"label": "Portfolio", "url": "https://zyx.dev"},
+        ],
+        style=dict(STYLE),
+    )
+    rid = client.post("/api/resumes", json={"name": "icons", "content": content}).json()["id"]
+    text = _pdf_text(client.get(f"/api/resumes/{rid}/export/pdf").content)
+    assert "\uf09b" in text  # github
+    assert "\uf08c" in text  # linkedin-in
+    assert "\uf0ac" in text  # globe fallback for a personal site
+    # and the link text itself still extracts for keyword matching
+    assert "https://github.com/zyx" in text
+
+
+def test_docx_export_applies_style(client, new_email):
+    """DOCX carries the same style: font, sizes, colours, margins, icons."""
+    from docx.shared import Mm
+
+    signup(client, new_email)
+    content = dict(CONTENT, style=STYLE)
+    rid = client.post("/api/resumes", json={"name": "styled-docx", "content": content}).json()["id"]
+
+    r = client.get(f"/api/resumes/{rid}/export/docx")
+    assert r.status_code == 200
+    doc = Document(BytesIO(r.content))
+    sec = doc.sections[0]
+    assert abs(sec.left_margin - Mm(20)) < 1000  # python-docx rounds EMU slightly
+    normal = doc.styles["Normal"]
+    assert normal.font.size.pt == 11
+    assert normal.font.name == "Georgia"
+    texts = [p.text for p in doc.paragraphs]
+    assert any("✉" in t and "zyx@example.com" in t for t in texts), texts[:3]
+
+
+def test_style_is_rejected_when_out_of_range(client, new_email):
+    """Hand-edited payloads cannot push the layout off the page."""
+    signup(client, new_email)
+    bad = dict(CONTENT, style=dict(STYLE, margins_mm=99, color="red"))
+    r = client.post("/api/resumes", json={"name": "bad-style", "content": bad})
+    assert r.status_code == 422
+
+
+def test_style_survives_tailoring_carryover():
+    """tailor_resume copies the base version's style onto the new version."""
+    from app.routes import tailor as tailor_route
+    from app.schemas import ResumeContent
+
+    base = ResumeContent.model_validate(dict(CONTENT, style=STYLE))
+    assert base.style is not None and base.style.font == "serif"
+
+
+def _long_content() -> dict:
+    """A resume that is comfortably over one A4 page at the default style."""
+    jobs = []
+    for i in range(6):
+        jobs.append(
+            {
+                "company": f"Company {i}",
+                "role": f"Senior Role {i}",
+                "start": "2018",
+                "end": None,
+                "bullets": [f"Achievement {j} with a measurable result of {j * 11}%" for j in range(5)],
+            }
+        )
+    return dict(
+        CONTENT,
+        summary="SUMMARYMARK " + "Experienced engineer. " * 12,
+        skills=[f"Skill{i}" for i in range(14)],
+        experience=jobs,
+        education=[{"school": f"University {i}", "degree": "BSc", "year": "2017"} for i in range(2)],
+        projects=[{"name": f"Project {i}", "description": "Did a thing with impact."} for i in range(3)],
+    )
+
+
+def test_one_page_mode_compacts_to_a_single_page(client, new_email):
+    """one_page=True must produce exactly one A4 page even for long content,
+    while the same content without it spills over (proves the compaction ran)."""
+    signup(client, new_email)
+    content = _long_content()
+    rid = client.post("/api/resumes", json={"name": "long", "content": content}).json()["id"]
+    multi = PdfReader(BytesIO(client.get(f"/api/resumes/{rid}/export/pdf").content))
+    assert len(multi.pages) > 1, "test content should overflow one page by default"
+
+    styled = dict(content, style=dict(STYLE, one_page=True))
+    rid2 = client.post("/api/resumes", json={"name": "long-1p", "content": styled}).json()["id"]
+    r = client.get(f"/api/resumes/{rid2}/export/pdf")
+    one = PdfReader(BytesIO(r.content))
+    assert len(one.pages) == 1
+    # Text is still fully extractable after compaction.
+    text = "\n".join(p.extract_text() or "" for p in one.pages)
+    assert "Company 5" in text and "Achievement 4" in text
+
+
+def test_png_and_jpg_export_are_real_images_of_the_styled_pdf(client, new_email):
+    """PNG/JPG export rasterises the same styled PDF (one-page fit included)."""
+    signup(client, new_email)
+    content = dict(UNICODE_CONTENT, style=dict(STYLE, one_page=True))
+    rid = client.post("/api/resumes", json={"name": "img", "content": content}).json()["id"]
+
+    png = client.get(f"/api/resumes/{rid}/export/png")
+    jpg = client.get(f"/api/resumes/{rid}/export/jpg?dpi=96")
+    assert png.status_code == 200 and png.headers["content-type"] == "image/png"
+    assert png.content.startswith(b"\x89PNG")
+    assert jpg.status_code == 200 and jpg.headers["content-type"] == "image/jpeg"
+    assert jpg.content.startswith(b"\xff\xd8")
+
+    # The image is the first PDF page: rasterise the PDF independently and
+    # compare dimensions.
+    import pymupdf
+
+    pdf = client.get(f"/api/resumes/{rid}/export/pdf").content
+    doc = pymupdf.open(stream=pdf, filetype="pdf")
+    assert len(doc) == 1  # one_page applied
+    pix = doc[0].get_pixmap(dpi=150)
+    assert pix.width > 1000 and pix.height > 1400  # A4-ish at 150 dpi

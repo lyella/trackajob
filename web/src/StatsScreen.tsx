@@ -13,7 +13,17 @@ type Stats = {
     response_rate: number
     offer_rate: number
     with_resume: number
+    followups_due: number
   }
+  by_resume_version: {
+    version: string
+    tracked: number
+    applied: number
+    responded: number
+    offers: number
+    response_rate: number
+    offer_rate: number
+  }[]
   by_status: { status: string; count: number }[]
   funnel: { stage: string; count: number; pct_of_top: number; pct_of_applied: number }[]
   sources: { source: string; count: number }[]
@@ -215,6 +225,7 @@ export function StatsScreen() {
       { label: 'Response rate', value: `${stats.totals.response_rate}%` },
       { label: 'Interviews', value: stats.by_status.find((s) => s.status === 'interview')?.count ?? 0 },
       { label: 'Offers', value: stats.totals.offers },
+      { label: 'Follow-ups due', value: stats.totals.followups_due },
     ]
   }, [stats])
 
@@ -341,6 +352,41 @@ export function StatsScreen() {
               </header>
               <TrendChart rows={stats.monthly_changes} />
             </section>
+
+            {stats.by_resume_version.length > 0 && (
+              <section className="panel chart-card chart-card-wide">
+                <header className="chart-head">
+                  <h2>Which resume version gets replies</h2>
+                  <span className="chart-note">Applications linked to the version that was sent</span>
+                </header>
+                <table className="version-table">
+                  <thead>
+                    <tr>
+                      <th>Resume version</th>
+                      <th className="tabular">Tracked</th>
+                      <th className="tabular">Applied</th>
+                      <th className="tabular">Responded</th>
+                      <th className="tabular">Offers</th>
+                      <th className="tabular">Response %</th>
+                      <th className="tabular">Offer %</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {stats.by_resume_version.map((row) => (
+                      <tr key={row.version}>
+                        <td>{row.version}</td>
+                        <td className="tabular">{row.tracked}</td>
+                        <td className="tabular">{row.applied}</td>
+                        <td className="tabular">{row.responded}</td>
+                        <td className="tabular">{row.offers}</td>
+                        <td className="tabular">{row.response_rate}%</td>
+                        <td className="tabular">{row.offer_rate}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </section>
+            )}
 
             {stats.companies.length > 0 && (
               <section className="panel chart-card chart-card-wide">

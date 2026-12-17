@@ -8,6 +8,40 @@ export type ExperienceEntry = {
 }
 export type EducationEntry = { school: string; degree: string; year?: string }
 export type ProjectEntry = { name: string; description: string; url?: string }
+export type ResumeFont = 'sans' | 'serif' | 'mono'
+
+/** Presentation of the exported PDF/DOCX. Mirrors app/schemas.py ResumeStyle;
+ * defaults reproduce the classic ATS-safe look. Versioned with the content. */
+export type ResumeStyle = {
+  font: ResumeFont
+  base_size: number
+  name_size: number
+  heading_size: number
+  line_height: number
+  section_gap: number
+  margins_mm: number
+  color: string
+  accent: string
+  icons: boolean
+  one_page: boolean
+}
+
+export function defaultStyle(): ResumeStyle {
+  return {
+    font: 'sans',
+    base_size: 10,
+    name_size: 18,
+    heading_size: 11.5,
+    line_height: 1.5,
+    section_gap: 3,
+    margins_mm: 15,
+    color: '#111111',
+    accent: '#111111',
+    icons: false,
+    one_page: false,
+  }
+}
+
 export type ResumeContent = {
   name: string
   email?: string
@@ -19,9 +53,15 @@ export type ResumeContent = {
   experience: ExperienceEntry[]
   education: EducationEntry[]
   projects: ProjectEntry[]
+  style?: ResumeStyle
 }
 
-export type User = { id: number; email: string; email_verified?: boolean }
+export type User = {
+  id: number
+  email: string
+  email_verified?: boolean
+  inbound_address?: string
+}
 export type ResumeVersionMeta = { version: number; created_at: string }
 export type ResumeOut = {
   id: number
@@ -43,6 +83,7 @@ export const emptyResume = (name: string): ResumeContent => ({
   experience: [],
   education: [],
   projects: [],
+  style: defaultStyle(),
 })
 
 /** Defensive parse: stored content may predate a field being added, and a
@@ -65,6 +106,7 @@ export function parseResume(raw: string): ResumeContent {
     experience: Array.isArray(parsed.experience) ? parsed.experience : [],
     education: Array.isArray(parsed.education) ? parsed.education : [],
     projects: Array.isArray(parsed.projects) ? parsed.projects : [],
+    style: { ...defaultStyle(), ...(parsed.style ?? {}) },
   }
 }
 

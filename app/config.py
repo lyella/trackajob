@@ -93,6 +93,15 @@ class Settings(BaseSettings):
     # public origin, or the links in the email will not work.
     app_base_url: str = "http://localhost:5173"
 
+    # --- Inbound recruiter email (webhook) --------------------------------
+    # A mail provider (Resend inbound routes, Mailgun routes, a forward rule)
+    # POSTs received mail to /api/inbound/mail. The shared secret in the
+    # X-Inbound-Secret header authenticates the provider; the recipient
+    # address jobs+<user token>@<domain> identifies whose tracker to update.
+    # Empty secret disables the endpoint entirely (404).
+    inbound_mail_secret: str = ""
+    inbound_mail_domain: str = "trackajob.local"
+
     verify_token_hours: int = 24
     reset_token_minutes: int = 60
 
