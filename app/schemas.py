@@ -130,6 +130,8 @@ class ResumeStyle(BaseModel):
 
 class ResumeContent(BaseModel):
     name: str
+    # Professional headline shown under the name, e.g. the role being targeted.
+    title: str | None = Field(default=None, max_length=200)
     email: str | None = None
     phone: str | None = None
     location: str | None = None

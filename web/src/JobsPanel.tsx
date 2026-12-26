@@ -871,14 +871,19 @@ export function JobsPanel({
                                   />
                                 )}
                               </Field>
-                              <Button
-                                variant="primary"
-                                loading={tailoringJobId === j.id}
-                                disabled={tailorResumeId == null || tailoringJobId !== null}
-                                onClick={() => void runTailor(j.id)}
-                              >
-                                {tailoringJobId === j.id ? 'Tailoring…' : 'Tailor resume'}
-                              </Button>
+                              <div className="field tailor-submit">
+                                <span className="field-label" aria-hidden="true">
+                                  {'\u00A0'}
+                                </span>
+                                <Button
+                                  variant="primary"
+                                  loading={tailoringJobId === j.id}
+                                  disabled={tailorResumeId == null || tailoringJobId !== null}
+                                  onClick={() => void runTailor(j.id)}
+                                >
+                                  {tailoringJobId === j.id ? 'Tailoring…' : 'Tailor resume'}
+                                </Button>
+                              </div>
                             </div>
 
                             <div className="cluster" style={{ gap: '0.35rem' }}>

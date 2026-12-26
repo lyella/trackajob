@@ -1225,6 +1225,14 @@ textarea::placeholder {
 
 .rt-contact { margin: 0.1rem 0; font-size: 0.95em; color: var(--rt-color, #333333); }
 
+/* Job title under the name: mirrors the export's base_size + 1pt
+   (1pt = 1.3333px, same conversion ResumePreview uses for --rt-base). */
+.rt-title {
+  margin: 0 0 0.3rem;
+  font-size: calc(var(--rt-base, 0.82rem) + 1.3333px);
+  color: var(--rt-color, #333333);
+}
+
 /* One-page mode: the sheet becomes a real A4 frame (210:297) and clips at the
    page edge, so what you see is exactly one page. */
 .rt-page.rt-onepage {
@@ -1567,11 +1575,15 @@ details.job-desc > summary:hover { color: var(--accent); }
   display: flex;
   gap: 0.5rem;
   flex-wrap: wrap;
-  align-items: flex-end;
+  /* Top-align so the fields' labels and inputs line up even though only the
+     Instruction field carries a hint. The submit button keeps input level via
+     an invisible label spacer (see .tailor-submit in JobsPanel). */
+  align-items: flex-start;
 }
 
 .tailor-controls .field { flex: 1 1 11rem; }
 .tailor-controls .field-prompt { flex: 2 1 17rem; }
+.tailor-controls .tailor-submit { flex: 0 0 auto; }
 
 .tailor-result {
   display: flex;

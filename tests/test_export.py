@@ -18,6 +18,7 @@ from tests.conftest import signup
 
 CONTENT = {
     "name": "Zyx Omega",
+    "title": "TitleMark Backend Engineer",
     "email": "zyx@example.com",
     "phone": "+55 000",
     "location": "Testville",
@@ -87,9 +88,12 @@ def test_pdf_export_valid_and_in_reading_order(client, new_email):
 
     text = _pdf_text(r.content)
     name = text.index("Zyx Omega")
+    title = text.index("TitleMark")
     summary = text.index("SUMMARYMARK")
     bullet = text.index("BulletMark")
-    assert name < summary < bullet, f"reading order broken: {name}, {summary}, {bullet}"
+    assert name < title < summary < bullet, (
+        f"reading order broken: {name}, {title}, {summary}, {bullet}"
+    )
     assert "Acme Corp – Backend Developer" in text
     assert "SKILLS" in text.upper()
 
@@ -106,9 +110,10 @@ def test_docx_export_valid_and_in_reading_order(client, new_email):
     texts = _docx_texts(r.content)
     joined = "\n".join(texts)
     name_i = joined.index("Zyx Omega")
+    title_i = joined.index("TitleMark Backend Engineer")
     summary_i = joined.index("SUMMARYMARK")
     bullet_i = joined.index("BulletMark built resilient services")
-    assert name_i < summary_i < bullet_i
+    assert name_i < title_i < summary_i < bullet_i
     assert "SKILLS" in joined
     # The bullet must carry the real Word list style, not just a dash.
     doc = Document(BytesIO(r.content))
