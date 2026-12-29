@@ -3,7 +3,7 @@ tailoring CLI uses, so the same JSON shape flows through the whole system."""
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class SignupIn(BaseModel):
@@ -154,6 +154,31 @@ class JobCreate(BaseModel):
     status: JOB_STATUSES = "interested"
 
 
+class ApplicationImportPreviewIn(BaseModel):
+    """User-supplied CSV/TSV or pipe-separated application history."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(min_length=1, max_length=1_000_000)
+    source: str = Field(default="", max_length=80)
+
+
+class ApplicationImportCommitIn(ApplicationImportPreviewIn):
+    """Row numbers and integrity hash from the exact reviewed preview."""
+
+    selected_rows: list[int] = Field(min_length=1, max_length=1_000)
+    preview_hash: str = Field(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$")
+
+    @field_validator("selected_rows")
+    @classmethod
+    def row_numbers_are_positive_and_unique(cls, value: list[int]) -> list[int]:
+        if any(row <= 0 for row in value):
+            raise ValueError("Row numbers must be positive.")
+        if len(set(value)) != len(value):
+            raise ValueError("Row numbers must be unique.")
+        return value
+
+
 class JobUpdate(BaseModel):
     title: str | None = Field(default=None, max_length=200)
     company: str | None = Field(default=None, max_length=150)
@@ -178,5 +203,8 @@ class JobOut(BaseModel):
     status_history: list[JobStatusEntry] = Field(default_factory=list)
     resume_version_id: int | None = None
     sent_resume: str | None = None
+    # Calendar date of the first applied status, derived from status history.
+    # Keeping it as a date avoids shifting an imported application across days.
+    applied_on: str | None = None
     created_at: str
     updated_at: str

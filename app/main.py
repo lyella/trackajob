@@ -1,12 +1,54 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.config import get_settings
 from app.db import Base, get_engine
 from app.routes import auth, exports, health, imports, jobs, resumes, tailor
+
+
+def _has_invalid_unicode(value) -> bool:
+    if isinstance(value, str):
+        try:
+            value.encode("utf-8")
+        except UnicodeEncodeError:
+            return True
+    elif isinstance(value, bytes):
+        try:
+            value.decode("utf-8")
+        except UnicodeDecodeError:
+            return True
+    elif isinstance(value, dict):
+        return any(
+            _has_invalid_unicode(key) or _has_invalid_unicode(item)
+            for key, item in value.items()
+        )
+    elif isinstance(value, (list, tuple, set)):
+        return any(_has_invalid_unicode(item) for item in value)
+    return False
+
+
+async def _validation_error(request: Request, exc: RequestValidationError):
+    # Pydantic rejects lone surrogates before the route runs. The default
+    # error serializer then tries to encode the same value and raises a 500.
+    # Keep this workaround scoped to the new import endpoints; other routes
+    # retain the framework's existing validation response.
+    if request.url.path.startswith("/api/jobs/import") and _has_invalid_unicode(exc.errors()):
+        return JSONResponse(
+            status_code=422,
+            content={
+                "detail": {
+                    "reason": "invalid-unicode",
+                    "message": "Import data contains invalid Unicode. Save or export it as UTF-8 and try again.",
+                }
+            },
+        )
+    return await request_validation_exception_handler(request, exc)
 
 
 @asynccontextmanager
@@ -25,6 +67,7 @@ async def lifespan(app: FastAPI):
 def create_app() -> FastAPI:
     settings = get_settings()
     application = FastAPI(title=settings.app_name, debug=settings.debug, lifespan=lifespan)
+    application.add_exception_handler(RequestValidationError, _validation_error)
 
     # API routes are registered first. With app.frontend() they always take
     # priority over frontend files regardless of registration order.

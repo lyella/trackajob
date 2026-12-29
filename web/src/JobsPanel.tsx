@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { api, errorMessage, ResumeContent, ResumeOut } from './types'
 import { DiffView } from './DiffView'
+import { BatchImportPanel } from './BatchImportPanel'
 import { bookmarkletUrl } from './bookmarklet'
 import {
+  formatDateOnly,
   formatDateTime,
   formatNumber,
   formatUsd,
@@ -40,6 +42,7 @@ export type Job = {
   status_history: JobStatusEntry[]
   resume_version_id: number | null
   sent_resume: string | null
+  applied_on: string | null
   created_at: string
   updated_at: string
 }
@@ -76,8 +79,9 @@ const PROMPT_SUGGESTIONS = [
 ]
 
 function lastTouched(job: Job): string {
-  const history = job.status_history
-  return history.length > 0 ? history[history.length - 1].at : job.updated_at
+  // Imported applications can have a historical applied date in status
+  // history. "Updated" must describe the tracker edit, not that past event.
+  return job.updated_at
 }
 
 export function JobsPanel({
@@ -104,6 +108,7 @@ export function JobsPanel({
   const [formError, setFormError] = useState('')
   const [adding, setAdding] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
+  const [batchOpen, setBatchOpen] = useState(false)
   const [deleting, setDeleting] = useState<Job | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [editing, setEditing] = useState<Job | null>(null)
@@ -388,17 +393,28 @@ export function JobsPanel({
           <h1>Applications</h1>
           <p>Every job you are tracking, with the resume version you sent.</p>
         </div>
-        <Button
-          variant="primary"
-          onClick={() => {
-            // Open, never toggle: closing a half-filled form from the header
-            // is a surprise. The panel has its own Close control.
-            setAddOpen(true)
-            window.setTimeout(() => document.getElementById('add-job-title')?.focus(), 50)
-          }}
-        >
-          Add job post
-        </Button>
+        <div className="cluster">
+          <Button
+            onClick={() => {
+              setAddOpen(false)
+              setBatchOpen(true)
+            }}
+          >
+            Import history
+          </Button>
+          <Button
+            variant="primary"
+            onClick={() => {
+              // Open, never toggle: closing a half-filled form from the header
+              // is a surprise. The panel has its own Close control.
+              setBatchOpen(false)
+              setAddOpen(true)
+              window.setTimeout(() => document.getElementById('add-job-title')?.focus(), 50)
+            }}
+          >
+            Add job post
+          </Button>
+        </div>
       </div>
 
       {!isEmpty && (
@@ -421,6 +437,14 @@ export function JobsPanel({
           </div>
         </div>
       )}
+
+      <BatchImportPanel
+        open={batchOpen}
+        onOpenChange={setBatchOpen}
+        onImported={async () => {
+          await loadJobs.current()
+        }}
+      />
 
       <details
         className="card add-panel"
@@ -778,6 +802,14 @@ export function JobsPanel({
                     </div>
 
                     <div className="job-meta">
+                      {j.applied_on && (
+                        <>
+                          <span>Applied {formatDateOnly(j.applied_on)}</span>
+                          <span className="sep" aria-hidden="true">
+                            ·
+                          </span>
+                        </>
+                      )}
                       <span title={formatDateTime(lastTouched(j))}>
                         Updated {relativeTime(lastTouched(j))}
                       </span>
@@ -961,12 +993,17 @@ export function JobsPanel({
 
                     {j.status_history.length > 1 && (
                       <ul className="status-history" aria-label="Status history">
-                        {j.status_history.map((h, i) => (
-                          <li key={i} title={formatDateTime(h.at)}>
-                            {STATUS_LABELS[h.status as JobStatus] ?? h.status}{' '}
-                            <span className="muted">{relativeTime(h.at)}</span>
-                          </li>
-                        ))}
+                        {j.status_history.map((h, i) => {
+                          const allDay = /^\d{4}-\d{2}-\d{2}$/.test(h.at)
+                          return (
+                            <li key={i} title={allDay ? formatDateOnly(h.at) : formatDateTime(h.at)}>
+                              {STATUS_LABELS[h.status as JobStatus] ?? h.status}{' '}
+                              <span className="muted">
+                                {allDay ? formatDateOnly(h.at) : relativeTime(h.at)}
+                              </span>
+                            </li>
+                          )
+                        })}
                       </ul>
                     )}
                   </article>

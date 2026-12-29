@@ -3,6 +3,7 @@ status change appends to the history; the plan asks for timestamps on
 status changes, and the JSON history doubles as a change log for the UI."""
 
 import json
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
@@ -16,6 +17,21 @@ from app.schemas import JobCreate, JobOut, JobStatusEntry, JobUpdate
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 
 
+def _applied_on(history: list[JobStatusEntry]) -> str | None:
+    """Return the first applied calendar date without timezone day shifts."""
+    for entry in history:
+        if entry.status != "applied":
+            continue
+        try:
+            value = datetime.fromisoformat(entry.at.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if value.tzinfo is not None:
+            value = value.astimezone(timezone.utc).replace(tzinfo=None)
+        return value.date().isoformat()
+    return None
+
+
 def _job_out(db: Session, job: JobPost) -> JobOut:
     sent_resume = None
     if job.resume_version_id:
@@ -24,6 +40,7 @@ def _job_out(db: Session, job: JobPost) -> JobOut:
             resume = db.get(Resume, version.resume_id)
             if resume is not None:
                 sent_resume = f"{resume.name} v{version.version}"
+    history = [JobStatusEntry(**e) for e in json.loads(job.status_history)]
     return JobOut(
         id=job.id,
         title=job.title,
@@ -33,9 +50,10 @@ def _job_out(db: Session, job: JobPost) -> JobOut:
         description=job.description,
         status=job.status,
         notes=job.notes,
-        status_history=[JobStatusEntry(**e) for e in json.loads(job.status_history)],
+        status_history=history,
         resume_version_id=job.resume_version_id,
         sent_resume=sent_resume,
+        applied_on=_applied_on(history),
         created_at=job.created_at.isoformat(),
         updated_at=job.updated_at.isoformat(),
     )

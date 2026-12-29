@@ -112,3 +112,79 @@ fetch, because it runs in the user's own browser session.
 - Terms of service still matter. This fetches one page at a user's explicit
   request; it is not crawling, and it must not become crawling. Any future
   batch or scheduled import needs a fresh terms review recorded here.
+
+## Amendment: batch browser import terms review (2026-12-29)
+
+### Request
+
+A one-click bookmarklet was proposed for LinkedIn and Indeed **Applied jobs**
+pages. It would read the visible application history in the user's logged-in
+browser, deduplicate it, and save the reviewed rows as applied.
+
+### Terms checked
+
+- LinkedIn's public User Agreement and crawling terms surfaced restrictions on
+  using scripts, browser plugins, add-ons, crawlers, or other automated means
+  to scrape or copy data, with automated crawling requiring LinkedIn's express
+  permission. LinkedIn blocked a direct automated read of the legal pages, so
+  this review uses their public search excerpts rather than claiming a full
+  legal interpretation.
+- Indeed's public Terms of Service surfaced restrictions on crawling,
+  scraping, data mining, and automated extraction. The current US terms also
+  prohibit automation, scripting, or bots for the Indeed Apply process outside
+  Indeed's official vendors and tooling. The official APIs found are intended
+  for employers and approved partners, not general job-seeker history sync.
+- LinkedIn offers an official account-data export that can include job
+  applications. No equivalent general Indeed job-seeker history export or API
+  was found.
+
+### Decision
+
+Do **not** build the proposed batch browser extraction for LinkedIn or Indeed.
+User initiation, a logged-in browser session, review before saving, and storing
+no board password do not by themselves resolve the stated platform
+restrictions. Revisit automated import only if the board provides an official
+job-seeker interface or explicit permission for this use.
+
+This does not expand the existing single-post link import into crawling, batch
+access, or scheduled sync. Lower-effort alternatives that may be considered
+separately are uploading LinkedIn's official export, or importing data the user
+explicitly supplies for Indeed (for example a paste or confirmation emails);
+each needs its own scope, privacy, and terms review. No alternative has been
+implemented by this amendment.
+
+## Amendment: user-supplied batch history import (2026-12-29)
+
+### Decision
+
+Build batch import only from a file or text the user explicitly supplies. The
+importer makes no request to LinkedIn, Indeed, or any other job board and asks
+for no board credentials. CSV/TSV headers and pipe-separated rows are accepted.
+
+`POST /api/jobs/import/preview` parses the text and returns every row with
+errors, warnings, and duplicates, but saves no applications. It also returns a
+SHA-256 integrity hash of the exact text and source. `POST /api/jobs/import`
+receives that hash, the original text, and selected row numbers; it rejects a
+mismatch as `stale-preview`, parses the text again, and creates only selected,
+valid, new rows as `applied`. The hash is an accidental-mismatch guard, not a
+permission token—the existing explicit job-creation API is unchanged.
+
+Duplicates use a normalized job URL with common tracking parameters removed.
+Title + company is a hard fallback when either matching side has no URL, in
+either row order. The same title and company at two different URLs produces a
+warning, not an automatic skip, because those may be different vacancies.
+Duplicate checks always filter by the current user.
+
+Application dates must be ISO or otherwise unambiguous; numeric dates that
+could be day-first or month-first are rejected. A supplied date is stored as a
+date-only value in the first `applied` status-history entry, while `created_at`
+remains the actual import time. Date-only rendering avoids local-timezone day
+shifts. Imports are capped at 1 MB and 1,000 rows.
+
+### Consequences
+
+A LinkedIn official `Job Applications.csv` export can be uploaded directly.
+Indeed history still requires data the user supplies, such as a pasted list;
+no automatic Indeed sync is promised. Manual single-job paste and link import
+remain available. Any future board connection or scheduled sync needs a new
+terms review rather than treating this user-supplied importer as permission.
