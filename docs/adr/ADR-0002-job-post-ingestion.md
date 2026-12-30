@@ -176,10 +176,15 @@ warning, not an automatic skip, because those may be different vacancies.
 Duplicate checks always filter by the current user.
 
 Application dates must be ISO or otherwise unambiguous; numeric dates that
-could be day-first or month-first are rejected. A supplied date is stored as a
-date-only value in the first `applied` status-history entry, while `created_at`
-remains the actual import time. Date-only rendering avoids local-timezone day
-shifts. Imports are capped at 1 MB and 1,000 rows.
+could be day-first or month-first are rejected. Spreadsheet numeric date-times
+with AM/PM times are also accepted when day/month order is unambiguous. Their
+two-digit years follow Excel's default 2029 pivot (00-29 means 2000-2029 and
+30-99 means 1930-1999); date-only two-digit years remain rejected. Times are
+validated without shifting the supplied calendar day, and date-times containing
+commas must be quoted in CSV. A supplied date is stored as a date-only value in
+the first `applied` status-history entry, while `created_at` remains the actual
+import time. Date-only rendering avoids local-timezone day shifts. Imports are
+capped at 1 MB and 1,000 rows.
 
 ### Consequences
 

@@ -258,6 +258,50 @@ def _infer_source(url: str) -> str:
     return ""
 
 
+def _parse_spreadsheet_datetime(value: str) -> str | None:
+    """Parse numeric spreadsheet date-times without guessing day/month order.
+
+    Two-digit years follow Excel's default 2029 pivot: 00-29 means 2000-2029
+    and 30-99 means 1930-1999. The time is validated but the supplied calendar
+    day is preserved for the date-only application history.
+    """
+    match = re.fullmatch(
+        r"(\d{1,2})([/-])(\d{1,2})\2(\d{4}|\d{2})(?:\s*,\s*|\s+)"
+        r"(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)",
+        value,
+        flags=re.I,
+    )
+    if not match:
+        return None
+    first, _, second, year_text, hour, minute, seconds, period = match.groups()
+    a, b = int(first), int(second)
+    if a > 12 and b <= 12:
+        day, month = a, b
+    elif b > 12 and a <= 12:
+        month, day = a, b
+    else:
+        raise ValueError(
+            f"Date '{value}' is ambiguous. Use YYYY-MM-DD or spell out the month."
+        )
+
+    time_value = f"{hour}:{minute}{f':{seconds}' if seconds else ''} {period.upper()}"
+    time_format = "%I:%M:%S %p" if seconds else "%I:%M %p"
+    try:
+        datetime.strptime(time_value, time_format)
+    except ValueError as exc:
+        raise ValueError(
+            f"Date '{value}' has an invalid time. Use h:mm AM/PM."
+        ) from exc
+
+    year = int(year_text)
+    if len(year_text) == 2:
+        year += 2000 if year <= 29 else 1900
+    try:
+        return date(year, month, day).isoformat()
+    except ValueError as exc:
+        raise ValueError(f"Date '{value}' is not valid.") from exc
+
+
 def _parse_applied_on(raw: str) -> str:
     value = _single_line(raw)
     if not value:
@@ -286,6 +330,10 @@ def _parse_applied_on(raw: str) -> str:
             return datetime.strptime(value, fmt).date().isoformat()
         except ValueError:
             continue
+
+    spreadsheet_datetime = _parse_spreadsheet_datetime(value)
+    if spreadsheet_datetime is not None:
+        return spreadsheet_datetime
 
     numeric = re.fullmatch(r"(\d{1,2})([/-])(\d{1,2})\2(\d{4})", value)
     if numeric:

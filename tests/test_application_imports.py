@@ -535,9 +535,38 @@ def test_numeric_date_edges_are_never_guessed():
         assert row.errors
 
 
-def test_two_digit_years_have_an_actionable_error():
+def test_spreadsheet_datetime_formats_and_excel_year_pivot():
+    for raw, expected in (
+        ("12/25/26, 9:54 AM", "2026-12-25"),
+        ("25/12/26, 9:54 AM", "2026-12-25"),
+        ("12/25/2026, 9:54 AM", "2026-12-25"),
+        ("01/13/29, 9:54 AM", "2029-01-13"),
+        ("01/13/30, 9:54 AM", "1930-01-13"),
+        ("12/25/26 9:54:05 PM", "2026-12-25"),
+    ):
+        row = parse_application_import(
+            f"Engineer | Acme | https://example.com/job | {raw} |", ""
+        )[0]
+        assert row.applied_on == expected, (raw, row.errors)
+        assert not row.errors
+
+
+def test_spreadsheet_datetime_rejects_ambiguity_and_invalid_times():
+    for raw, message in (
+        ("01/02/26, 9:54 AM", "ambiguous"),
+        ("12/25/26, 13:54 AM", "invalid time"),
+        ("12/25/26, 9:99 AM", "invalid time"),
+    ):
+        row = parse_application_import(
+            f"Engineer | Acme | https://example.com/job | {raw} |", ""
+        )[0]
+        assert row.applied_on == ""
+        assert any(message in error for error in row.errors)
+
+
+def test_two_digit_year_date_only_has_actionable_error():
     spreadsheet = parse_application_import(
-        "Engineer | Acme | https://example.com/job | 12/25/26, 9:54 AM |", ""
+        "Engineer | Acme | https://example.com/job | 12/25/26 |", ""
     )[0]
     assert spreadsheet.applied_on == ""
     assert any("four-digit year" in error for error in spreadsheet.errors)
@@ -548,6 +577,25 @@ def test_two_digit_years_have_an_actionable_error():
     assert ambiguous.applied_on == ""
     assert any("ambiguous" in error for error in ambiguous.errors)
     assert any("four-digit year" in error for error in ambiguous.errors)
+
+
+def test_spreadsheet_datetime_csv_import_roundtrip(client, new_email):
+    signup(client, new_email)
+    payload = {
+        "text": """Title,Company,URL,Applied Date
+Engineer,Acme,https://example.com/job,"12/25/26, 9:54 AM"
+""",
+        "source": "",
+    }
+    preview = _preview(client, payload)
+    assert preview["rows"][0]["applied_on"] == "2026-12-25"
+    assert preview["rows"][0]["errors"] == []
+
+    result = _commit(client, payload, [2], preview)
+    assert result.json()["created_count"] == 1
+    job = client.get("/api/jobs").json()[0]
+    assert job["applied_on"] == "2026-12-25"
+    assert job["status_history"] == [{"status": "applied", "at": "2026-12-25"}]
 
 
 def test_same_title_and_company_with_new_url_is_only_a_warning(client, new_email):
