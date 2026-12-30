@@ -5,6 +5,14 @@ import { BatchImportPanel } from './BatchImportPanel'
 import { bookmarkletUrl } from './bookmarklet'
 import { describeJobImport } from './jobImport'
 import {
+  isFollowUpDue,
+  isSnoozed,
+  nextActionKind,
+  snoozeDateFromNow,
+  utcDateInputValue,
+  type NextActionKind,
+} from './nextActions'
+import {
   formatDateOnly,
   formatDateTime,
   formatNumber,
@@ -46,6 +54,7 @@ export type Job = {
   applied_on: string | null
   cover_letter: string
   last_contact_at: string | null
+  snoozed_until: string | null
   follow_up_due: boolean
   days_since_contact: number | null
   created_at: string
@@ -85,6 +94,12 @@ const emptyForm = {
   status: 'interested' as JobStatus,
 }
 
+const NEXT_ACTION_LABELS: Record<NextActionKind, string> = {
+  followup: 'Follow up',
+  interview: 'Interview stage',
+  incomplete: 'Complete card',
+}
+
 const PROMPT_SUGGESTIONS = [
   'Emphasize backend and API work',
   'Rewrite the summary for this role',
@@ -121,6 +136,7 @@ export function JobsPanel({
   const [form, setForm] = useState(emptyForm)
   const [formError, setFormError] = useState('')
   const [adding, setAdding] = useState(false)
+  const [actionBusyId, setActionBusyId] = useState<number | null>(null)
   const [addOpen, setAddOpen] = useState(false)
   const [batchOpen, setBatchOpen] = useState(false)
   const [deleting, setDeleting] = useState<Job | null>(null)
@@ -149,8 +165,20 @@ export function JobsPanel({
   const [importWarnings, setImportWarnings] = useState<string[]>([])
   const [duplicate, setDuplicate] = useState<DuplicateMatch | null>(null)
 
-  const filter = (statusFilter ?? 'all') as JobStatus | 'all' | 'followup'
+  const filter = (statusFilter ?? 'all') as JobStatus | 'all' | 'followup' | 'next'
+  const [today, setToday] = useState(() => utcDateInputValue())
   const debouncedSearch = useDebounced(search, 150)
+
+  // Time-based queues must also expire while the tab stays open overnight.
+  useEffect(() => {
+    const refreshToday = () => setToday(utcDateInputValue())
+    const timer = window.setInterval(refreshToday, 60_000)
+    window.addEventListener('focus', refreshToday)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refreshToday)
+    }
+  }, [])
 
   // React blocks javascript: URLs in JSX hrefs (a security measure), so the
   // drag handle gets its URL attached natively after mount; clicking the
@@ -361,6 +389,17 @@ export function JobsPanel({
     }
   }
 
+  async function runJobAction(id: number, data: Partial<Job>, message: string) {
+    if (actionBusyId !== null) return
+    setActionBusyId(id)
+    try {
+      const updated = await patch(id, data)
+      if (updated) toast(message, 'success')
+    } finally {
+      setActionBusyId(null)
+    }
+  }
+
   async function confirmDelete() {
     if (!deleting) return
     setDeleteBusy(true)
@@ -429,23 +468,50 @@ export function JobsPanel({
     for (const s of STATUSES) base[s] = 0
     for (const j of jobs ?? []) {
       base[j.status] = (base[j.status] ?? 0) + 1
-      if (j.follow_up_due) base.followup += 1
+      if (isFollowUpDue(j, today)) base.followup += 1
     }
     return base
-  }, [jobs])
+  }, [jobs, today])
+
+  const nextCounts = useMemo(() => {
+    const base: Record<NextActionKind | 'next' | 'snoozed', number> = {
+      next: 0,
+      followup: 0,
+      interview: 0,
+      incomplete: 0,
+      snoozed: 0,
+    }
+    for (const j of jobs ?? []) {
+      if (isSnoozed(j, today)) base.snoozed += 1
+      const action = nextActionKind(j, today)
+      if (action) {
+        base.next += 1
+        base[action] += 1
+      }
+    }
+    return base
+  }, [jobs, today])
 
   const shown = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase()
     return (jobs ?? []).filter((j) => {
-      if (filter === 'followup' && !j.follow_up_due) return false
-      if (filter !== 'all' && filter !== 'followup' && j.status !== filter) return false
+      if (filter === 'next' && !nextActionKind(j, today)) return false
+      if (filter === 'followup' && !isFollowUpDue(j, today)) return false
+      if (
+        filter !== 'all' &&
+        filter !== 'followup' &&
+        filter !== 'next' &&
+        j.status !== filter
+      ) {
+        return false
+      }
       if (!q) return true
       return [j.title, j.company, j.source, j.notes, j.cover_letter, j.description]
         .join(' ')
         .toLowerCase()
         .includes(q)
     })
-  }, [jobs, filter, debouncedSearch])
+  }, [jobs, filter, debouncedSearch, today])
 
   const activeCount = counts.applied + counts.interview + counts.offer
   const isEmpty = jobs !== null && jobs.length === 0
@@ -454,9 +520,13 @@ export function JobsPanel({
     <div className="page">
       <div className="page-head">
         <div>
-          <span className="eyebrow">Pipeline</span>
-          <h1>Applications</h1>
-          <p>Every job you are tracking, with the resume version you sent.</p>
+          <span className="eyebrow">{filter === 'next' ? 'Today' : 'Pipeline'}</span>
+          <h1>{filter === 'next' ? 'Next actions' : 'Applications'}</h1>
+          <p>
+            {filter === 'next'
+              ? 'Follow-ups due, interview-stage cards, and details to complete.'
+              : 'Every job you are tracking, with the resume version you sent.'}
+          </p>
         </div>
         <div className="cluster">
           <Button
@@ -482,7 +552,38 @@ export function JobsPanel({
         </div>
       </div>
 
-      {!isEmpty && (
+      {filter === 'next' && (
+        <section className="next-actions-summary" aria-label="Next action totals">
+          <div className="stat-row">
+            <div className="stat">
+              <div className="stat-value">{nextCounts.followup}</div>
+              <div className="stat-label">Follow-ups due</div>
+            </div>
+            <div className="stat">
+              <div className="stat-value">{nextCounts.interview}</div>
+              <div className="stat-label">Interview stage</div>
+            </div>
+            <div className="stat">
+              <div className="stat-value">{nextCounts.incomplete}</div>
+              <div className="stat-label">Complete card</div>
+            </div>
+            <div className="stat">
+              <div className="stat-value">{nextCounts.snoozed}</div>
+              <div className="stat-label">Snoozed</div>
+            </div>
+          </div>
+          <p className="next-actions-note">
+            {nextCounts.next === 0
+              ? 'No actions waiting.'
+              : `${nextCounts.next} ${nextCounts.next === 1 ? 'action' : 'actions'} waiting.`}
+            {nextCounts.snoozed > 0
+              ? ` ${nextCounts.snoozed} snoozed; open All to unsnooze.`
+              : ''}
+          </p>
+        </section>
+      )}
+
+      {filter !== 'next' && !isEmpty && (
         <div className="stat-row">
           <div className="stat">
             <div className="stat-value">{counts.all}</div>
@@ -784,31 +885,49 @@ export function JobsPanel({
 
           {shown.length === 0 ? (
             <EmptyState
-              icon="search"
-              title="No matching applications"
+              icon={filter === 'next' && !debouncedSearch.trim() ? 'briefcase' : 'search'}
+              title={
+                filter === 'next' && !debouncedSearch.trim()
+                  ? 'You’re all caught up'
+                  : 'No matching applications'
+              }
               action={
                 <Button
                   onClick={() => {
-                    onQueryChange({ status: undefined, q: undefined })
+                    if (filter === 'next' && debouncedSearch.trim()) {
+                      onQueryChange({ q: undefined })
+                    } else {
+                      onQueryChange({ status: undefined, q: undefined })
+                    }
                   }}
                 >
-                  Clear filters
+                  {filter === 'next'
+                    ? debouncedSearch.trim()
+                      ? 'Clear search'
+                      : 'View all applications'
+                    : 'Clear filters'}
                 </Button>
               }
             >
-              Nothing matches this search and filter combination.
+              {filter === 'next' && !debouncedSearch.trim()
+                ? 'No follow-ups, interview-stage cards, or incomplete cards are waiting.'
+                : 'Nothing matches this search and filter combination.'}
             </EmptyState>
           ) : (
             <div className="job-list">
               {shown.map((j) => {
                 const tailoring = tailorJobId === j.id
                 const result = tailorResultJob === j.id ? tailorResult : null
+                const action = nextActionKind(j, today)
+                const snoozed = isSnoozed(j, today)
+                const followUpDue = isFollowUpDue(j, today)
                 return (
                   <article
                     key={j.id}
                     id={`job-${j.id}`}
-                    className={`job-card status-${j.status}`}
+                    className={`job-card status-${j.status}${snoozed ? ' is-snoozed' : ''}`}
                     aria-labelledby={`job-${j.id}-title`}
+                    aria-busy={actionBusyId === j.id}
                   >
                     <div className="job-head">
                       <div className="job-heading">
@@ -824,7 +943,20 @@ export function JobsPanel({
                           )}
                           {j.source && <span className="muted">via {j.source}</span>}
                           <StatusPill status={j.status} />
-                          {j.follow_up_due && (
+                          {snoozed && (
+                            <span className="pill pill-snoozed">
+                              Snoozed until {formatDateOnly(j.snoozed_until ?? '')}
+                            </span>
+                          )}
+                          {!snoozed && filter === 'next' && action && (
+                            <span className="pill pill-next-action">
+                              {NEXT_ACTION_LABELS[action]}
+                              {action === 'followup' && j.days_since_contact !== null
+                                ? ` · ${j.days_since_contact}d`
+                                : ''}
+                            </span>
+                          )}
+                          {!snoozed && filter !== 'next' && followUpDue && (
                             <span className="pill pill-followup" title="No recruiter contact in 7+ days">
                               Follow up · {j.days_since_contact}d
                             </span>
@@ -852,6 +984,53 @@ export function JobsPanel({
                             </option>
                           ))}
                         </select>
+                        {followUpDue && (
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            disabled={actionBusyId !== null}
+                            onClick={() =>
+                              void runJobAction(
+                                j.id,
+                                { last_contact_at: new Date().toISOString() },
+                                'Contact logged today.'
+                              )
+                            }
+                          >
+                            Log contact today
+                          </Button>
+                        )}
+                        {(snoozed || filter === 'next' || followUpDue) &&
+                          (snoozed ? (
+                            <Button
+                              size="sm"
+                              disabled={actionBusyId !== null}
+                              onClick={() =>
+                                void runJobAction(
+                                  j.id,
+                                  { snoozed_until: null },
+                                  'Snooze cleared.'
+                                )
+                              }
+                            >
+                              Unsnooze
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              disabled={actionBusyId !== null}
+                              onClick={() => {
+                                const until = snoozeDateFromNow(7)
+                                void runJobAction(
+                                  j.id,
+                                  { snoozed_until: until },
+                                  `Snoozed until ${formatDateOnly(until)}.`
+                                )
+                              }}
+                            >
+                              Snooze 7 days
+                            </Button>
+                          ))}
                         <Button
                           size="sm"
                           variant={tailoring ? 'primary' : 'default'}
@@ -1175,6 +1354,7 @@ function EditJobDialog({
     url: '',
     cover_letter: '',
     last_contact: '',
+    snoozed_until: '',
   })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -1188,6 +1368,7 @@ function EditJobDialog({
         url: job.url,
         cover_letter: job.cover_letter ?? '',
         last_contact: (job.last_contact_at ?? '').slice(0, 10),
+        snoozed_until: job.snoozed_until ?? '',
       })
       setError('')
     }
@@ -1200,14 +1381,14 @@ function EditJobDialog({
     }
     setBusy(true)
     try {
-      const { last_contact, ...rest } = draft
-      void last_contact
+      const { last_contact, snoozed_until, ...rest } = draft
       await onSave({
         ...rest,
         url: normalizeUrl(draft.url),
-        last_contact_at: draft.last_contact
-          ? new Date(`${draft.last_contact}T12:00:00Z`).toISOString()
+        last_contact_at: last_contact
+          ? new Date(`${last_contact}T12:00:00Z`).toISOString()
           : null,
+        snoozed_until: snoozed_until || null,
       })
     } finally {
       setBusy(false)
@@ -1303,6 +1484,19 @@ function EditJobDialog({
           </Button>
         </div>
       </div>
+      <Field
+        label="Snooze Next Actions until"
+        hint="Hidden before this UTC date and eligible again on it. Leave blank to clear the snooze."
+      >
+        {(p) => (
+          <input
+            {...p}
+            type="date"
+            value={draft.snoozed_until}
+            onChange={(e) => setDraft({ ...draft, snoozed_until: e.target.value })}
+          />
+        )}
+      </Field>
     </ConfirmDialog>
   )
 }

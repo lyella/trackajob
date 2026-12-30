@@ -70,6 +70,46 @@ def test_follow_up_due_only_when_active_and_stale(client, new_email):
     assert r.json()["follow_up_due"] is False
 
 
+def test_snooze_roundtrip_suppresses_stats_without_rewriting_history(client, new_email):
+    signup(client, new_email)
+    old = (utcnow() - timedelta(days=10)).isoformat()
+    job = _make_job(client, status="applied")
+    responded = client.patch(
+        f"/api/jobs/{job['id']}", json={"last_contact_at": old}
+    )
+    before = responded.json()
+    assert before["follow_up_due"] is True
+    assert before["snoozed_until"] is None
+
+    tomorrow = (utcnow() + timedelta(days=1)).date().isoformat()
+    today = utcnow().date().isoformat()
+    snoozed = client.patch(
+        f"/api/jobs/{job['id']}", json={"snoozed_until": tomorrow}
+    )
+    assert snoozed.status_code == 200, snoozed.text
+    assert snoozed.json()["snoozed_until"] == tomorrow
+    assert snoozed.json()["follow_up_due"] is True, "raw recency is preserved"
+    assert snoozed.json()["status_history"] == before["status_history"]
+    assert client.get("/api/stats").json()["totals"]["followups_due"] == 0
+
+    # The selected date itself is eligible again; only later dates suppress it.
+    eligible = client.patch(
+        f"/api/jobs/{job['id']}", json={"snoozed_until": today}
+    )
+    assert eligible.status_code == 200
+    assert client.get("/api/stats").json()["totals"]["followups_due"] == 1
+
+    cleared = client.patch(f"/api/jobs/{job['id']}", json={"snoozed_until": None})
+    assert cleared.status_code == 200
+    assert cleared.json()["snoozed_until"] is None
+    assert client.get("/api/stats").json()["totals"]["followups_due"] == 1
+
+    invalid = client.patch(
+        f"/api/jobs/{job['id']}", json={"snoozed_until": "not-a-date"}
+    )
+    assert invalid.status_code == 422
+
+
 def test_stats_by_resume_version(client, new_email):
     signup(client, new_email)
     rid = _make_resume(client)

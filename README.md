@@ -21,7 +21,7 @@ milestone plan, and docs/adr/ for decision records.
 - `extension/` Chrome extension: save a job post from any board in one click
 - `cli/` tailoring spike used on real applications until the in-app flow lands
 - `docs/` guidelines, the plain-language guide, and decision records
-- `.github/workflows/ci.yml` runs the backend tests and the frontend build on every push/PR
+- `.github/workflows/ci.yml` runs the backend tests and frontend tests/build on every push/PR
 
 ## Features
 
@@ -29,6 +29,8 @@ milestone plan, and docs/adr/ for decision records.
   letter and resume-version linkage ("which version did I send?")
 - Follow-up nudges: active applications with no recruiter contact for 7+
   days are flagged and filterable
+- Next Actions (`#/next`): prioritized follow-up, interview-stage, and
+  incomplete-card queues, with one-click contact logging and date-only snooze
 - Statistics: funnel, response/offer rates, follow-ups due, and results
   **per resume version**; CSV export
 - In-app preview and export of styled, ATS-safe PDF/DOCX/PNG/JPG
@@ -64,7 +66,7 @@ Runs at http://localhost:5173 with /api proxied to the backend.
 - `web/src/BatchImportPanel.tsx` user-supplied CSV/paste history import with
   row review, duplicate warnings, and explicit selection before saving.
 - `web/src/router.ts` hash router. Every screen is a real URL
-  (`#/resumes`, `#/resumes/3`, `#/applications?status=applied&q=stripe`), so
+  (`#/resumes`, `#/resumes/3`, `#/next`, `#/applications?status=applied&q=stripe`), so
   refresh, Back/Forward, and shared links all work.
 - `web/src/ui.tsx` design primitives: buttons, fields with accessible
   labels, toasts, confirm dialogs, empty states, status pills.
@@ -82,6 +84,7 @@ Runs at http://localhost:5173 with /api proxied to the backend.
 | `GET` | `/api/resumes/{id}/export/{pdf,docx}?version=N` | Export the latest or a specific version |
 | `POST` | `/api/jobs` | Create a job, optionally with an opening `status` |
 | `GET` | `/api/jobs/{id}` | Fetch one saved job |
+| `POST` | `/api/jobs/import/check-duplicate` | Check one unsaved job against the current user's existing cards |
 | `POST` | `/api/jobs/import/preview` | Parse user-supplied CSV/paste history without saving |
 | `POST` | `/api/jobs/import` | Import selected reviewed rows as `applied`, skipping duplicates |
 
