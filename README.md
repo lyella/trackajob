@@ -61,6 +61,8 @@ Runs at http://localhost:5173 with /api proxied to the backend.
 ## Frontend structure
 
 - `web/src/App.tsx` app shell: header, nav, auth gate, bookmarklet handoff.
+- `web/src/BatchImportPanel.tsx` user-supplied CSV/paste history import with
+  row review, duplicate warnings, and explicit selection before saving.
 - `web/src/router.ts` hash router. Every screen is a real URL
   (`#/resumes`, `#/resumes/3`, `#/applications?status=applied&q=stripe`), so
   refresh, Back/Forward, and shared links all work.
@@ -80,6 +82,8 @@ Runs at http://localhost:5173 with /api proxied to the backend.
 | `GET` | `/api/resumes/{id}/export/{pdf,docx}?version=N` | Export the latest or a specific version |
 | `POST` | `/api/jobs` | Create a job, optionally with an opening `status` |
 | `GET` | `/api/jobs/{id}` | Fetch one saved job |
+| `POST` | `/api/jobs/import/preview` | Parse user-supplied CSV/paste history without saving |
+| `POST` | `/api/jobs/import` | Import selected reviewed rows as `applied`, skipping duplicates |
 
 ## Tailoring spike (cli/)
 

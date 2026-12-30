@@ -1,4 +1,4 @@
-"""Import a job post from a URL, and export application statistics."""
+"""Import job posts and user-supplied history, and export statistics."""
 
 from datetime import datetime, timezone
 
@@ -6,10 +6,11 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app import scraper
+from app import application_imports, scraper
 from app.db import get_db
 from app.deps import get_current_user
 from app.models import User
+from app.schemas import ApplicationImportCommitIn, ApplicationImportPreviewIn
 from app.stats import compute_stats, stats_to_csv
 
 router = APIRouter(prefix="/api", tags=["import"])
@@ -38,6 +39,47 @@ def scrape_job(
             detail={"reason": exc.reason, "message": exc.message},
         )
     return job.as_dict()
+
+
+@router.post("/jobs/import/preview")
+def preview_application_import(
+    payload: ApplicationImportPreviewIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Parse user-supplied history without saving anything."""
+    try:
+        return application_imports.preview_application_import(
+            db, user, payload.text, payload.source
+        )
+    except application_imports.ApplicationImportError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"reason": exc.reason, "message": exc.message},
+        ) from exc
+
+
+@router.post("/jobs/import")
+def commit_application_import(
+    payload: ApplicationImportCommitIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Reparse the reviewed text and create only selected, valid new rows."""
+    try:
+        return application_imports.commit_application_import(
+            db,
+            user,
+            payload.text,
+            payload.source,
+            payload.selected_rows,
+            payload.preview_hash,
+        )
+    except application_imports.ApplicationImportError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"reason": exc.reason, "message": exc.message},
+        ) from exc
 
 
 @router.get("/stats")

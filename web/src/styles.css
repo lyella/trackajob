@@ -1754,6 +1754,83 @@ details.job-desc > summary:hover { color: var(--accent); }
   color: var(--ink-2);
 }
 
+/* Batch history import: a review ledger, not an automatic save. */
+.batch-review {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 0.9rem;
+  border-top: var(--bw) solid var(--rule-strong);
+}
+
+.batch-review-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.batch-review-head h2 { margin-bottom: 0.2rem; }
+
+.batch-skipped {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.batch-table-wrap {
+  overflow-x: auto;
+  background: var(--card);
+  border: var(--bw) solid var(--rule-strong);
+  border-radius: var(--r-sm);
+}
+
+.batch-table {
+  width: 100%;
+  min-width: 52rem;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.batch-table th,
+.batch-table td {
+  padding: 0.65rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--rule);
+}
+
+.batch-table th {
+  color: var(--ink-3);
+  background: var(--paper-2);
+  border-bottom: var(--bw) solid var(--rule-strong);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.batch-table tbody tr:last-child td { border-bottom: 0; }
+.batch-table th:first-child,
+.batch-table td:first-child { width: 2.75rem; text-align: center; }
+.batch-table input[type='checkbox'] { width: 1.05rem; height: 1.05rem; accent-color: var(--accent); }
+.batch-row-invalid { background: var(--danger-soft); }
+.batch-row-duplicate { background: var(--warning-soft); }
+.batch-table td .alert { margin-bottom: 0.35rem; padding: 0.4rem 0.5rem; font-size: 0.76rem; }
+.batch-table td .alert:last-child { margin-bottom: 0; }
+
+.batch-row-details { margin-top: 0.45rem; }
+.batch-row-details summary { cursor: pointer; color: var(--accent); font-size: 0.76rem; }
+.batch-row-details pre {
+  max-width: 24rem;
+  max-height: 12rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-ui);
+  font-size: 0.76rem;
+}
+
 .bookmarklet-box {
   display: flex;
   flex-direction: column;
