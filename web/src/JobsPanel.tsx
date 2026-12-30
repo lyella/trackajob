@@ -3,6 +3,7 @@ import { api, errorMessage, ResumeContent, ResumeOut } from './types'
 import { DiffView } from './DiffView'
 import { BatchImportPanel } from './BatchImportPanel'
 import { bookmarkletUrl } from './bookmarklet'
+import { describeJobImport } from './jobImport'
 import {
   formatDateOnly,
   formatDateTime,
@@ -172,19 +173,26 @@ export function JobsPanel({
   useEffect(() => {
     if (!pendingImport) return
     const j = pendingImport
-    const host = hostnameOf(j.url || '')
+    const imported = describeJobImport(j.url || '')
     setForm({
       title: (j.title || '').slice(0, 200),
       company: (j.company || '').slice(0, 150),
-      source: (host.split('.')[0] || 'paste').slice(0, 80),
-      url: (j.url || '').slice(0, 500),
+      source: imported.source,
+      url: imported.url.slice(0, 500),
       description: (j.description || '').slice(0, 50000),
       notes: '',
-      status: 'interested',
+      status: imported.status,
     })
+    setImportError('')
+    setImportWarnings(imported.warnings)
     setAddOpen(true)
     onImportConsumed()
-    toast('Job details imported. Check them and save.', 'success')
+    toast(
+      imported.status === 'applied'
+        ? 'Application imported as Applied. Review and save.'
+        : 'Job details imported. Check them and save.',
+      'success'
+    )
     window.setTimeout(() => {
       document.getElementById('add-job-title')?.focus()
     }, 50)
@@ -238,21 +246,24 @@ export function JobsPanel({
         method: 'POST',
         body: JSON.stringify({ url }),
       })
+      const imported = describeJobImport(scraped.url || url, url)
       setForm({
         title: (scraped.title || '').slice(0, 200),
         company: (scraped.company || '').slice(0, 150),
-        source: (scraped.source || '').slice(0, 80),
-        url: (scraped.url || url).slice(0, 500),
+        source: (scraped.source || imported.source).slice(0, 80),
+        url: imported.url.slice(0, 500),
         description: (scraped.description || '').slice(0, 50000),
         notes: '',
-        status: 'interested',
+        status: imported.status,
       })
-      setImportWarnings(scraped.warnings ?? [])
+      setImportWarnings([...(scraped.warnings ?? []), ...imported.warnings])
       setAddOpen(true)
       toast(
-        scraped.title
-          ? `Imported “${scraped.title}”. Review and save.`
-          : 'Imported. Review the details and save.',
+        imported.status === 'applied'
+          ? `Imported “${scraped.title || 'application'}” as Applied. Review and save.`
+          : scraped.title
+            ? `Imported “${scraped.title}”. Review and save.`
+            : 'Imported. Review the details and save.',
         'success'
       )
     } catch (err) {

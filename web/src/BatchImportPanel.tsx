@@ -330,7 +330,8 @@ export function BatchImportPanel({
           <p>
             Indeed does not offer a general application-history export. Paste your own list as{' '}
             <code>Title | Company | URL | YYYY-MM-DD | Source</code>. Dates like 01/02/2026 are
-            rejected as ambiguous rather than guessed.
+            rejected as ambiguous rather than guessed. Two-digit years are not accepted; use a
+            four-digit year such as 2026-12-25.
           </p>
           <a
             href="https://www.linkedin.com/help/linkedin/answer/a1339364/downloading-your-account-data"

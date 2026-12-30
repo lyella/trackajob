@@ -130,6 +130,19 @@ _PIPE_FIELDS = ("title", "company", "url", "applied_on", "source", "description"
 # Keep generic keys such as ``ref``: on some career sites they identify the
 # vacancy rather than track the visit. Only remove unambiguous tracking keys.
 _TRACKING_KEYS = {"trk", "trkinfo", "trackingid", "lipi", "licu", "epsp"}
+# Indeed uses these for visit attribution. Its ``jk`` parameter identifies the
+# vacancy and must remain, as must generic keys such as ``ref`` on every host.
+_INDEED_TRACKING_KEYS = {"from", "tk"}
+
+
+def _is_indeed_host(host: str) -> bool:
+    host = host.lower().rstrip(".")
+    return (
+        host == "indeed.com"
+        or host.endswith(".indeed.com")
+        or host == "indeed.com.ph"
+        or host.endswith(".indeed.com.ph")
+    )
 
 
 def _single_line(value: str) -> str:
@@ -211,10 +224,13 @@ def _url_key(url: str) -> str:
         parsed = urlparse(_normalize_url(url))
     except ValueError:
         return url.strip()
+    tracking_keys = _TRACKING_KEYS | (
+        _INDEED_TRACKING_KEYS if _is_indeed_host(parsed.hostname or "") else set()
+    )
     query = [
         (key, value)
         for key, value in parse_qsl(parsed.query, keep_blank_values=True)
-        if not key.casefold().startswith("utm_") and key.casefold() not in _TRACKING_KEYS
+        if not key.casefold().startswith("utm_") and key.casefold() not in tracking_keys
     ]
     path = parsed.path.rstrip("/") or "/"
     # Job postings do not change identity merely because a visitor used http
@@ -237,12 +253,7 @@ def _infer_source(url: str) -> str:
     host = (urlparse(url).hostname or "").lower() if url else ""
     if host == "linkedin.com" or host.endswith(".linkedin.com"):
         return "LinkedIn"
-    if (
-        host == "indeed.com"
-        or host.endswith(".indeed.com")
-        or host == "indeed.com.ph"
-        or host.endswith(".indeed.com.ph")
-    ):
+    if _is_indeed_host(host):
         return "Indeed"
     return ""
 
@@ -292,6 +303,20 @@ def _parse_applied_on(raw: str) -> str:
             return date(int(year), month, day).isoformat()
         except ValueError as exc:
             raise ValueError(f"Date '{value}' is not valid.") from exc
+    short_year = re.fullmatch(
+        r"(\d{1,2})([/-])(\d{1,2})\2(\d{2})(?:\s*,?\s+.*)?", value
+    )
+    if short_year:
+        first, _, second, _ = short_year.groups()
+        if int(first) <= 12 and int(second) <= 12:
+            raise ValueError(
+                f"Date '{value}' is ambiguous and uses a two-digit year. "
+                "Use YYYY-MM-DD with a four-digit year or spell out the month."
+            )
+        raise ValueError(
+            f"Date '{value}' uses a two-digit year. "
+            "Use YYYY-MM-DD with a four-digit year."
+        )
     raise ValueError(f"Date '{value}' is not recognized. Use YYYY-MM-DD.")
 
 

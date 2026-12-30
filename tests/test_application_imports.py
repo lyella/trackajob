@@ -249,6 +249,59 @@ Engineer,Acme,https://example.com/jobs/one;session=def?ref=other,2026-01-01
     assert result.json()["created_count"] == 1
 
 
+def test_indeed_tracking_params_dedupe_without_collapsing_vacancy_keys(client, new_email):
+    signup(client, new_email)
+    created = client.post(
+        "/api/jobs",
+        json={
+            "title": "Engineer",
+            "company": "Acme",
+            "url": "https://ph.indeed.com/viewjob?jk=abc123&hl=en",
+            "status": "applied",
+        },
+    )
+    assert created.status_code == 201
+    payload = {
+        "text": """Title,Company,URL,Applied Date
+Engineer,Acme,https://ph.indeed.com/viewjob?from=app-tracker-post_apply-appcard&tk=one&jk=abc123&hl=en,2026-01-01
+Engineer,Acme,https://ph.indeed.com/viewjob?jk=abc123&hl=en&tk=two,2026-01-01
+Engineer,Acme,https://ph.indeed.com/viewjob?jk=different&from=post_apply&tk=one,2026-01-01
+Engineer,Acme,https://ph.indeed.com/viewjob?jk=abc123&hl=en&ref=other,2026-01-01
+""",
+        "source": "",
+    }
+
+    preview = _preview(client, payload)
+    assert preview["rows"][0]["duplicate_kind"] == "existing"
+    assert preview["rows"][1]["duplicate_kind"] == "existing"
+    assert preview["rows"][2]["duplicate"] == "", "jk identifies the vacancy"
+    assert preview["rows"][3]["duplicate"] == "", "generic ref keys are preserved"
+    result = _commit(client, payload, [4, 5], preview)
+    assert result.json()["created_count"] == 2
+
+
+def test_indeed_tracking_cleanup_does_not_apply_to_other_hosts(client, new_email):
+    signup(client, new_email)
+    created = client.post(
+        "/api/jobs",
+        json={
+            "title": "Engineer",
+            "company": "Acme",
+            "url": "https://example.com/job?from=one&tk=one",
+        },
+    )
+    assert created.status_code == 201
+    payload = {
+        "text": """Title,Company,URL,Applied Date
+Engineer,Acme,https://example.com/job?from=two&tk=two,2026-01-01
+""",
+        "source": "",
+    }
+
+    preview = _preview(client, payload)
+    assert preview["rows"][0]["duplicate"] == ""
+
+
 def test_pipe_import_and_missing_date_use_import_date(client, new_email):
     signup(client, new_email)
     before = utcnow().date().isoformat()
@@ -353,6 +406,21 @@ def test_numeric_date_edges_are_never_guessed():
             f"Engineer | Acme | https://example.com/job | {raw} |", ""
         )[0]
         assert row.errors
+
+
+def test_two_digit_years_have_an_actionable_error():
+    spreadsheet = parse_application_import(
+        "Engineer | Acme | https://example.com/job | 12/25/26, 9:54 AM |", ""
+    )[0]
+    assert spreadsheet.applied_on == ""
+    assert any("four-digit year" in error for error in spreadsheet.errors)
+
+    ambiguous = parse_application_import(
+        "Engineer | Acme | https://example.com/job | 01/02/26 |", ""
+    )[0]
+    assert ambiguous.applied_on == ""
+    assert any("ambiguous" in error for error in ambiguous.errors)
+    assert any("four-digit year" in error for error in ambiguous.errors)
 
 
 def test_same_title_and_company_with_new_url_is_only_a_warning(client, new_email):
