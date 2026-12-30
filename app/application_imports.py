@@ -561,6 +561,58 @@ def _existing_jobs(db: Session, user: User) -> list[tuple[int, str, str, str]]:
     return [tuple(row) for row in rows]
 
 
+def find_duplicate_job(
+    db: Session, user: User, title: str, company: str, url: str
+) -> dict | None:
+    """Return the strongest matching job for a single-capture duplicate guard.
+
+    This is read-only and uses the same identity rules as batch imports. Exact
+    normalized URLs rank above title/company matches; different URLs with the
+    same title and company remain only a ``possible`` match. The caller still
+    decides whether to open the existing job or create an intentional duplicate.
+    """
+    candidate_url = _url_key(url) if url and url.strip() else ""
+    candidate_identity = _identity_key(title, company) if title and title.strip() else ""
+    rows = db.execute(
+        select(
+            JobPost.id,
+            JobPost.url,
+            JobPost.title,
+            JobPost.company,
+            JobPost.status,
+        )
+        .where(JobPost.user_id == user.id)
+        .order_by(JobPost.updated_at.desc())
+    ).all()
+
+    best_rank = 0
+    best: dict | None = None
+    for job_id, job_url, job_title, job_company, status in rows:
+        other_url = _url_key(job_url or "")
+        rank = 0
+        kind = ""
+        if candidate_url and other_url == candidate_url:
+            rank, kind = 3, "url"
+        elif candidate_identity and candidate_identity == _identity_key(
+            job_title, job_company
+        ):
+            if not candidate_url or not other_url:
+                rank, kind = 2, "identity"
+            else:
+                rank, kind = 1, "possible"
+        if rank > best_rank:
+            best_rank = rank
+            best = {
+                "id": job_id,
+                "title": job_title,
+                "company": job_company,
+                "status": status,
+                "url": job_url or "",
+                "kind": kind,
+            }
+    return best
+
+
 def payload_hash(text: str, default_source: str) -> str:
     """Integrity hash binding a commit to the exact previewed payload.
 

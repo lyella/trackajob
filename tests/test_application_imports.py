@@ -37,6 +37,12 @@ def _commit(client, payload, selected_rows, preview=None):
     )
 
 
+def _check_duplicate(client, payload):
+    response = client.post("/api/jobs/import/check-duplicate", json=payload)
+    assert response.status_code == 200, response.text
+    return response.json()["match"]
+
+
 def test_import_endpoints_require_auth(client):
     payload = {"text": LINKEDIN_CSV, "source": "LinkedIn"}
     assert client.post("/api/jobs/import/preview", json=payload).status_code == 401
@@ -44,6 +50,12 @@ def test_import_endpoints_require_auth(client):
         client.post(
             "/api/jobs/import",
             json={**payload, "selected_rows": [2], "preview_hash": "0" * 64},
+        ).status_code
+        == 401
+    )
+    assert (
+        client.post(
+            "/api/jobs/import/check-duplicate", json={"title": "Engineer"}
         ).status_code
         == 401
     )
@@ -176,6 +188,121 @@ def test_duplicate_checks_are_scoped_to_the_current_user(client, new_email):
     assert preview["duplicate_count"] == 0
     assert _commit(client, payload, [2], preview).json()["created_count"] == 1
     assert len(client.get("/api/jobs").json()) == 1
+
+
+def test_single_capture_duplicate_check_uses_shared_identity_rules(client, new_email):
+    signup(client, new_email)
+    blank = client.post("/api/jobs/import/check-duplicate", json={"title": "   "})
+    assert blank.status_code == 422
+    created = client.post(
+        "/api/jobs",
+        json={
+            "title": "Engineer",
+            "company": "Acme",
+            "url": "https://ph.indeed.com/viewjob?jk=abc123&hl=en",
+            "status": "applied",
+        },
+    )
+    job_id = created.json()["id"]
+
+    exact = _check_duplicate(
+        client,
+        {
+            "title": "Engineer",
+            "company": "Acme",
+            "url": "https://ph.indeed.com/viewjob?from=post_apply&tk=one&jk=abc123&hl=en",
+        },
+    )
+    assert exact["id"] == job_id
+    assert exact["kind"] == "url"
+    assert exact["status"] == "applied"
+
+    possible = _check_duplicate(
+        client,
+        {
+            "title": "Engineer",
+            "company": "Acme",
+            "url": "https://ph.indeed.com/viewjob?jk=different",
+        },
+    )
+    assert possible["id"] == job_id
+    assert possible["kind"] == "possible"
+
+    missing_url = _check_duplicate(
+        client, {"title": "  engineer  ", "company": "acme", "url": ""}
+    )
+    assert missing_url["id"] == job_id
+    assert missing_url["kind"] == "identity"
+
+    assert (
+        _check_duplicate(
+            client,
+            {
+                "title": "Designer",
+                "company": "Beta",
+                "url": "https://example.com/other",
+            },
+        )
+        is None
+    )
+    assert [job["id"] for job in client.get("/api/jobs").json()] == [job_id]
+
+
+def test_single_capture_duplicate_check_is_user_scoped(client, new_email):
+    signup(client, new_email)
+    client.post(
+        "/api/jobs",
+        json={
+            "title": "Engineer",
+            "company": "Acme",
+            "url": "https://example.com/job",
+        },
+    )
+    client.cookies.clear()
+    signup(client, f"other-{uuid.uuid4().hex[:10]}@example.com")
+
+    assert (
+        _check_duplicate(
+            client,
+            {
+                "title": "Engineer",
+                "company": "Acme",
+                "url": "https://example.com/job",
+            },
+        )
+        is None
+    )
+
+
+def test_single_capture_duplicate_check_prefers_exact_url(client, new_email):
+    signup(client, new_email)
+    exact = client.post(
+        "/api/jobs",
+        json={
+            "title": "Engineer",
+            "company": "Acme",
+            "url": "https://example.com/jobs/one",
+        },
+    ).json()
+    client.post(
+        "/api/jobs",
+        json={
+            "title": "Engineer",
+            "company": "Acme",
+            "url": "https://example.com/jobs/two",
+        },
+    )
+
+    match = _check_duplicate(
+        client,
+        {
+            "title": "Engineer",
+            "company": "Acme",
+            "url": "http://EXAMPLE.com:80/jobs/one?utm_source=email",
+        },
+    )
+    assert match["id"] == exact["id"]
+    assert match["kind"] == "url"
 
 
 def test_invalid_rows_are_visible_and_never_saved(client, new_email):

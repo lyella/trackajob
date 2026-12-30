@@ -171,6 +171,9 @@ export function ConfirmDialog({
   children,
   confirmLabel,
   cancelLabel = 'Cancel',
+  secondaryLabel,
+  onSecondary,
+  secondaryBusy = false,
   tone = 'danger',
   busy = false,
   onConfirm,
@@ -181,12 +184,16 @@ export function ConfirmDialog({
   children?: ReactNode
   confirmLabel: string
   cancelLabel?: string
+  secondaryLabel?: string
+  onSecondary?: () => void
+  secondaryBusy?: boolean
   tone?: 'danger' | 'primary'
   busy?: boolean
   onConfirm: () => void
   onCancel: () => void
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const locked = busy || secondaryBusy
 
   useEffect(() => {
     const el = ref.current
@@ -203,23 +210,29 @@ export function ConfirmDialog({
       className="confirm"
       onCancel={(e) => {
         e.preventDefault()
-        if (!busy) onCancel()
+        if (!locked) onCancel()
       }}
       onClick={(e) => {
-        if (e.target === ref.current && !busy) onCancel()
+        if (e.target === ref.current && !locked) onCancel()
       }}
       aria-labelledby="confirm-title"
     >
       <h2 id="confirm-title">{title}</h2>
       <div className="stack">{children}</div>
       <div className="dialog-actions">
-        <Button onClick={onCancel} disabled={busy}>
+        <Button onClick={onCancel} disabled={locked}>
           {cancelLabel}
         </Button>
+        {secondaryLabel && onSecondary && (
+          <Button onClick={onSecondary} loading={secondaryBusy} disabled={busy}>
+            {secondaryLabel}
+          </Button>
+        )}
         <Button
           variant={tone === 'danger' ? 'danger-solid' : 'primary'}
           onClick={onConfirm}
           loading={busy}
+          disabled={secondaryBusy}
           autoFocus
         >
           {confirmLabel}

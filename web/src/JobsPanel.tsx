@@ -52,6 +52,15 @@ export type Job = {
   updated_at: string
 }
 
+type DuplicateMatch = {
+  id: number
+  title: string
+  company: string
+  status: JobStatus
+  url: string
+  kind: 'url' | 'identity' | 'possible'
+}
+
 type TailorResponse = {
   resume_id: number
   base_version: number
@@ -138,6 +147,7 @@ export function JobsPanel({
   const [importing, setImporting] = useState(false)
   const [importError, setImportError] = useState('')
   const [importWarnings, setImportWarnings] = useState<string[]>([])
+  const [duplicate, setDuplicate] = useState<DuplicateMatch | null>(null)
 
   const filter = (statusFilter ?? 'all') as JobStatus | 'all' | 'followup'
   const debouncedSearch = useDebounced(search, 150)
@@ -277,6 +287,10 @@ export function JobsPanel({
 
   async function addJob(e: FormEvent) {
     e.preventDefault()
+    await submitJob(false)
+  }
+
+  async function submitJob(allowDuplicate: boolean) {
     if (!form.title.trim()) {
       setFormError('A role title is required.')
       document.getElementById('add-job-title')?.focus()
@@ -285,12 +299,31 @@ export function JobsPanel({
     setAdding(true)
     setFormError('')
     try {
+      const url = normalizeUrl(form.url)
+      if (!allowDuplicate) {
+        const checked = await api<{ match: DuplicateMatch | null }>(
+          '/api/jobs/import/check-duplicate',
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              title: form.title.trim(),
+              company: form.company.trim(),
+              url,
+            }),
+          }
+        )
+        if (checked.match) {
+          setDuplicate(checked.match)
+          return
+        }
+      }
       const created = await api<Job>('/api/jobs', {
         method: 'POST',
-        body: JSON.stringify({ ...form, url: normalizeUrl(form.url) }),
+        body: JSON.stringify({ ...form, url }),
       })
       setJobs((js) => [created, ...(js ?? [])])
       setForm(emptyForm)
+      setDuplicate(null)
       setAddOpen(false)
       toast(`Saved “${jobHeading(created.title, created.company)}”.`, 'success')
       onQueryChange({ status: 'all', job: undefined })
@@ -299,6 +332,19 @@ export function JobsPanel({
     } finally {
       setAdding(false)
     }
+  }
+
+  function openExistingDuplicate() {
+    const match = duplicate
+    if (!match) return
+    const existing = jobs?.find((job) => job.id === match.id)
+    setDuplicate(null)
+    setAddOpen(false)
+    if (existing) {
+      setEditing(existing)
+      return
+    }
+    onQueryChange({ status: 'all', job: match.id })
   }
 
   async function patch(id: number, data: Partial<Job>): Promise<Job | null> {
@@ -1046,6 +1092,41 @@ export function JobsPanel({
           )}
         </>
       )}
+
+      <ConfirmDialog
+        open={duplicate !== null}
+        title={duplicate?.kind === 'possible' ? 'Possible duplicate' : 'Already tracked'}
+        confirmLabel="Open existing"
+        secondaryLabel="Save anyway"
+        secondaryBusy={adding}
+        tone="primary"
+        onSecondary={() => void submitJob(true)}
+        onCancel={() => {
+          setDuplicate(null)
+          setFormError('')
+        }}
+        onConfirm={openExistingDuplicate}
+      >
+        {duplicate && (
+          <>
+            <p>
+              <strong>{jobHeading(duplicate.title, duplicate.company)}</strong>
+            </p>
+            <p>
+              {duplicate.kind === 'url'
+                ? 'The same normalized job link is already in your tracker.'
+                : duplicate.kind === 'identity'
+                  ? 'The same title and company is already tracked, and one entry has no link.'
+                  : 'The same title and company is tracked at a different link. This may be a separate vacancy.'}
+            </p>
+            <p>
+              Open the existing application instead of creating another card, or choose Save
+              anyway only for an intentionally separate application.
+            </p>
+          </>
+        )}
+        {formError && <Alert tone="error">{formError}</Alert>}
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={deleting !== null}
