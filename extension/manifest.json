@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "TrackAJob — Save job in one click",
+  "version": "1.0.0",
+  "description": "Saves the job posting on the current tab straight into your TrackAJob tracker.",
+  "permissions": ["activeTab", "scripting", "storage", "tabs"],
+  "host_permissions": [
+    "http://localhost:5173/*",
+    "https://trackajob.shairaambrosio.com/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Save this job to TrackAJob"
+  },
+  "icons": {
+    "128": "icon.png"
+  }
+}

@@ -17,3 +17,7 @@ pytest>=8
 python-docx>=1.1
 # Test-only: independent PDF text extraction, to prove exports stay parseable.
 pypdf>=5.0
+# Rasterise the exported PDF to PNG/JPG for image export and the in-app
+# preview thumbnails. Wheels exist for Vercel's linux x86_64, so no system
+# poppler is needed.
+pymupdf>=1.24

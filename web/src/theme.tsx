@@ -22,7 +22,7 @@ function apply(theme: Theme) {
   root.dataset.theme = theme
   root.style.colorScheme = theme
   const meta = document.querySelector('meta[name="theme-color"]')
-  if (meta) meta.setAttribute('content', theme === 'dark' ? '#161410' : '#f4efe2')
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#131315' : '#ecebe5')
 }
 
 const ThemeContext = createContext<{ theme: Theme; toggle: () => void; setTheme: (t: Theme) => void }>(

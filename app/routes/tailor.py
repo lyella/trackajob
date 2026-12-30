@@ -88,6 +88,9 @@ def tailor_resume(
         new_content = ResumeContent.model_validate(result.content)
     except Exception:
         raise HTTPException(status_code=502, detail="model returned an unusable resume; nothing was saved")
+    # The model only rewrites content, never presentation: keep the base
+    # version's style so a tailored export looks like the resume it came from.
+    new_content.style = base_content.style
 
     next_version = base_row.version + 1
     row = ResumeVersion(

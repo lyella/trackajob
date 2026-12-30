@@ -61,12 +61,16 @@ def _set_session_cookie(response: Response, token: str) -> None:
 
 
 def _user_out(user: User) -> UserOut:
+    settings = get_settings()
     return UserOut(
         id=user.id,
         email=user.email,
         # Legacy rows predate the column; treat a NULL as verified so an
         # existing account is never nagged about a link we never sent.
         email_verified=bool(user.email_verified) if user.email_verified is not None else True,
+        inbound_address=f"jobs+{user.inbound_token}@{settings.inbound_mail_domain}"
+        if user.inbound_token
+        else "",
     )
 
 

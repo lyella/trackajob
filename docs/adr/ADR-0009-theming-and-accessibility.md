@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted
+Accepted. The "notebook and folder" visual direction named below was
+superseded by ADR-0011 ("the red thread"); this ADR still governs the theming
+mechanics (explicit toggle, light default, token blocks).
 
 ## Context
 

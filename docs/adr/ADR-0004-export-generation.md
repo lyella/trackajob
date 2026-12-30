@@ -83,3 +83,41 @@ readiness signal, not a grade, and the panel says so.
   removes that issue. A score that is always 100 would be worthless.
 - The panel also lists the fixed layout guarantees, so the user can trust the
   export without having to verify it themselves.
+
+## Amendment: customisable export style
+
+### What changed
+
+`ResumeContent` gained an optional `style` object (font family, body/name/
+heading sizes, line spacing, section gap, page margins, text and accent
+colours, contact icons). It is stored inside the versioned content snapshot,
+so every version keeps the look it was sent with, and tailoring copies the
+base version's style onto the new one. Defaults reproduce the classic
+ATS-safe look (black sans, 10pt body, 15mm margins).
+
+### Why it stays ATS-safe
+
+- The layout is still single-column with no tables, text boxes or images.
+- Fonts are embedded subsets committed under `app/fonts/` (sans = Arial
+  subset, serif = DejaVu Serif, mono = DejaVu Sans Mono; regenerate with
+  `app/fonts/make_subsets.py`). Icons are drawn with dedicated icon-font
+  subsets (`FA-Brands.ttf`, `FA-Solid.ttf`) as text glyphs, so they extract as
+  text — never images. Links get brand-aware glyphs: GitHub → the GitHub mark,
+  LinkedIn → the LinkedIn mark, unknown sites → a globe. The mapping lives in
+  `brand_key()` here and is mirrored in `web/src/brandIcons.ts` so the preview
+  shows the same brand as an inline SVG.
+- Style ranges are clamped at the schema layer (sizes, margins, hex colours),
+  so a hand-edited payload cannot push the layout off the page. The in-app ATS
+  check warns when a colour's contrast against white drops below what parsers
+  reliably read.
+- The on-screen preview applies the same style variables, so it keeps its
+  promise to mirror the download. With `one_page` on, the preview renders in
+  a real A4 frame and shows whether the content fits.
+- `one_page` (the "One page only" toggle) is not a preset: `fit_one_page()` in
+  `exporters.py` renders the PDF at progressively smaller scales (1.0 → 0.7,
+  floored at the schema minimums) and returns the largest style that is exactly
+  one page; the DOCX uses the same fitted style so both formats agree.
+
+Tests in `tests/test_export.py` assert a fully styled export still extracts
+in reading order with pypdf, including accented names, currency and the
+icon glyphs.
