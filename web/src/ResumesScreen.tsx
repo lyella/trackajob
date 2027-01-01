@@ -88,7 +88,7 @@ export function ResumesScreen({
           <h1>Resumes</h1>
           <p>Your base resume and every tailored version, in one place.</p>
         </div>
-        <Button variant="primary" onClick={create} loading={creating}>
+        <Button variant="accent" onClick={create} loading={creating}>
           {creating ? 'Creating…' : 'New resume'}
         </Button>
       </div>
@@ -100,7 +100,7 @@ export function ResumesScreen({
           icon="doc"
           title="No resumes yet"
           action={
-            <Button variant="primary" onClick={create} loading={creating}>
+            <Button variant="accent" onClick={create} loading={creating}>
               Create your first resume
             </Button>
           }

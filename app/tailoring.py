@@ -47,7 +47,7 @@ Hard rules:
 
 Schema:
 {
-  "name": str, "email": str, "phone": str, "location": str,
+  "name": str, "title": str, "email": str, "phone": str, "location": str,
   "links": [{"label": str, "url": str}],
   "summary": str,
   "skills": [str],

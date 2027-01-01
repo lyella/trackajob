@@ -112,6 +112,52 @@ function AtsPanel({ content }: { content: ResumeContent }) {
   )
 }
 
+/** Number input for a style value. Commits only in-range numbers while
+ * typing, so a half-typed digit is never clamped mid-edit; the draft clamps
+ * to the range on blur. Ranges mirror app/schemas.py ResumeStyle. */
+function StyleNumberInput({
+  value,
+  min,
+  max,
+  step,
+  onCommit,
+  ...props
+}: {
+  value: number
+  min: number
+  max: number
+  step: number
+  onCommit: (v: number) => void
+  id?: string
+  'aria-describedby'?: string
+  'aria-invalid'?: boolean
+}) {
+  const [draft, setDraft] = useState(String(value))
+  useEffect(() => setDraft(String(value)), [value])
+  return (
+    <input
+      {...props}
+      type="number"
+      min={min}
+      max={max}
+      step={step}
+      autoComplete="off"
+      value={draft}
+      onChange={(e) => {
+        setDraft(e.target.value)
+        const v = e.target.valueAsNumber
+        if (Number.isFinite(v) && v >= min && v <= max) onCommit(v)
+      }}
+      onBlur={() => {
+        const v = draft.trim() === '' ? NaN : Number(draft)
+        const next = Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : value
+        setDraft(String(next))
+        if (next !== value) onCommit(next)
+      }}
+    />
+  )
+}
+
 /** The export style: font, sizes, spacing, margins, colours, icons. Saved
  * with the content (autosave), so every version keeps the look it was sent
  * with. The live preview mirrors these settings exactly. */
@@ -122,13 +168,6 @@ function StylePanel({
   style: ResumeStyle
   onChange: (patch: Partial<ResumeStyle>) => void
 }) {
-  const sizeOptions = (values: number[], unit: string) =>
-    values.map((v) => (
-      <option key={v} value={v}>
-        {v}
-        {unit}
-      </option>
-    ))
   return (
     <section className="form-section">
       <div className="form-section-head">
@@ -149,74 +188,76 @@ function StylePanel({
               </select>
             )}
           </Field>
-          <Field label="Body size">
+          <Field label="Body size (pt)">
             {(p) => (
-              <select
+              <StyleNumberInput
                 {...p}
                 value={style.base_size}
-                onChange={(e) => onChange({ base_size: Number(e.target.value) })}
-              >
-                {sizeOptions([9, 10, 11, 12, 13], ' pt')}
-              </select>
+                min={8}
+                max={13}
+                step={0.5}
+                onCommit={(v) => onChange({ base_size: v })}
+              />
             )}
           </Field>
-          <Field label="Name size">
+          <Field label="Name size (pt)">
             {(p) => (
-              <select
+              <StyleNumberInput
                 {...p}
                 value={style.name_size}
-                onChange={(e) => onChange({ name_size: Number(e.target.value) })}
-              >
-                {sizeOptions([14, 16, 18, 20, 22, 24], ' pt')}
-              </select>
+                min={13}
+                max={26}
+                step={0.5}
+                onCommit={(v) => onChange({ name_size: v })}
+              />
             )}
           </Field>
-          <Field label="Heading size">
+          <Field label="Heading size (pt)">
             {(p) => (
-              <select
+              <StyleNumberInput
                 {...p}
                 value={style.heading_size}
-                onChange={(e) => onChange({ heading_size: Number(e.target.value) })}
-              >
-                {sizeOptions([10, 11, 11.5, 12, 13, 14, 15], ' pt')}
-              </select>
+                min={10}
+                max={15}
+                step={0.5}
+                onCommit={(v) => onChange({ heading_size: v })}
+              />
             )}
           </Field>
-          <Field label="Line spacing">
+          <Field label="Line spacing (×)">
             {(p) => (
-              <select
+              <StyleNumberInput
                 {...p}
                 value={style.line_height}
-                onChange={(e) => onChange({ line_height: Number(e.target.value) })}
-              >
-                {[1.2, 1.35, 1.5, 1.65, 1.8].map((v) => (
-                  <option key={v} value={v}>
-                    ×{v}
-                  </option>
-                ))}
-              </select>
+                min={1.15}
+                max={1.9}
+                step={0.05}
+                onCommit={(v) => onChange({ line_height: v })}
+              />
             )}
           </Field>
-          <Field label="Section gap">
+          <Field label="Section gap (mm)">
             {(p) => (
-              <select
+              <StyleNumberInput
                 {...p}
                 value={style.section_gap}
-                onChange={(e) => onChange({ section_gap: Number(e.target.value) })}
-              >
-                {sizeOptions([0, 3, 6, 10], ' mm')}
-              </select>
+                min={0}
+                max={10}
+                step={0.5}
+                onCommit={(v) => onChange({ section_gap: v })}
+              />
             )}
           </Field>
-          <Field label="Page margins">
+          <Field label="Page margins (mm)">
             {(p) => (
-              <select
+              <StyleNumberInput
                 {...p}
                 value={style.margins_mm}
-                onChange={(e) => onChange({ margins_mm: Number(e.target.value) })}
-              >
-                {sizeOptions([10, 15, 20, 25], ' mm')}
-              </select>
+                min={10}
+                max={25}
+                step={1}
+                onCommit={(v) => onChange({ margins_mm: v })}
+              />
             )}
           </Field>
         </div>
@@ -714,6 +755,21 @@ export function ResumeEditor({
                     onChange={(e) => set({ name: e.target.value })}
                     autoComplete="name"
                     placeholder="Your full name…"
+                  />
+                )}
+              </Field>
+              <Field
+                label="Job title"
+                hint="Headline shown under your name on the export — the role you are targeting."
+              >
+                {(p) => (
+                  <input
+                    {...p}
+                    value={content.title ?? ''}
+                    onChange={(e) => set({ title: e.target.value })}
+                    autoComplete="organization-title"
+                    maxLength={200}
+                    placeholder="Senior Backend Engineer…"
                   />
                 )}
               </Field>

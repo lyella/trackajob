@@ -87,6 +87,7 @@ export function ResumePreview({ content }: { content: ResumeContent }) {
     >
       <header>
         <h1>{content.name.trim() || 'Your Name'}</h1>
+        {content.title?.trim() ? <p className="rt-title">{content.title}</p> : null}
         {contactParts.length > 0 && (
           <p className="rt-contact">
             {contactParts.map((p, i) => (

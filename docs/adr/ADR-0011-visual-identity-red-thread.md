@@ -2,8 +2,8 @@
 
 ## Status
 
-Accepted. Supersedes the "notebook and folder" visual direction referenced in
-ADR-0009 (which still governs theming mechanics, not the look).
+Superseded by ADR-0012 (minimal SaaS dashboard after the Ronas IT admin-panel
+reference). Kept for the record of the direction that was tried.
 
 ## Context
 

@@ -11,13 +11,20 @@ New to the project itself (not just the app)? Read [eli5.md](eli5.md) first.
 
 ![Login screen](screenshots/01-login.png)
 
-Enter your email and password. New here? Switch to **Create account** — you
+While the app loads you see a short preload screen — the logo and a progress
+bar — while your session is checked:
+
+![Preload screen](screenshots/07-preloader.png)
+
+Then enter your email and password. New here? Switch to **Create account** — you
 are signed in immediately, and a confirmation link is emailed to you (a banner at the top of the app reminds you until you confirm; the app stays
 fully usable either way). Forgot your password? Use **Forgot password?** and
 follow the emailed link.
 
-The little switch in the top-right corner toggles **light and dark** themes.
-Light is the default; your choice is remembered on this device.
+The switch at the bottom of the dark sidebar toggles **light and dark** themes.
+Light is the default; your choice is remembered on this device:
+
+![Dark theme](screenshots/08-dark.png)
 
 ---
 
@@ -50,15 +57,19 @@ the left of each card matches the stamp.
   any single job is saved, TrackAJob checks for an existing card and offers
   **Open existing** or an explicit **Save anyway**. Same title and company at
   different links is labeled as only a possible duplicate.
+- **Import history** (top right) batch-loads past applications from a
+  spreadsheet and shows a review ledger — duplicates and invalid rows are
+  marked, nothing saves until you confirm.
 - **Search** by role, company, or notes; **filter chips** narrow by status,
   and **Follow up** shows only active applications with no recruiter contact
-  for 7+ days (those cards also carry an amber "FOLLOW UP · Nd" stamp).
-- **Next actions** (`#/next`) gathers follow-ups due, interview-stage cards,
-  and incomplete cards missing a company or link, in that priority order.
-  Due cards have **Log contact today** and **Snooze 7 days** buttons. You can
-  also choose a custom date in **Edit**. A snoozed card is hidden before that
-  UTC date and becomes eligible again on the date itself; open **All** to
-  **Unsnooze** it. Snoozing does not rewrite contact or status history.
+  for 7+ days (those cards also carry an amber follow-up pill).
+- **Next actions** (in the sidebar, `#/next`) gathers follow-ups due,
+  interview-stage cards, and incomplete cards missing a company or link, in
+  that priority order. Due cards have **Log contact today** and **Snooze 7
+  days** buttons. You can also choose a custom date in **Edit**. A snoozed
+  card is hidden before that UTC date and becomes eligible again on the date
+  itself; open **All** to **Unsnooze** it. Snoozing does not rewrite contact
+  or status history.
 - Change the status with the dropdown on a card; the history of changes is
   shown at the bottom of the card.
 - **Tailor resume** on a card tailors a copy of your resume against that job
@@ -131,7 +142,7 @@ offer rates per version. All of it is computed from your data, and you can
 
 ## 6. Account
 
-**Password** in the header opens a dialog to get a reset link, and the
+**Password** in the sidebar opens a dialog to get a reset link, and the
 danger zone at the bottom of it deletes the account (you confirm with your
 password). **Sign out** ends the session on this device.
 

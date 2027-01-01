@@ -221,47 +221,50 @@ type and wait, type and close the tab, type and click Back.
 
 ## 5. Design rules
 
-The look is "the blue thread", after akaiito.ai: warm paper (`#ecebe5`),
-near-black ink (`#111113`), and one blue accent (`#1f4fd8`) that behaves like
-a thread — a wavy line under the header, a hand-drawn squiggle under page
-titles, red offset shadows on secondary buttons. Surfaces look sketched by
-hand: 2px ink outlines with wobbly marker radii (`--wobble` / `--wobble-lg`)
-and hard offset shadows. Nav is a black pill of white links. Avoid the
-generic-SaaS vocabulary (soft blurs, gradients, Inter, emoji icons).
+The look is a minimal SaaS dashboard, after the Ronas IT "SaaS Dashboard - Web
+Admin Panel" reference (dribbble.com/shots/27997920; see ADR-0012): a
+near-white sage content well (`#EDEFEC`) with slightly darker sage cards
+(`#E2E4E1`), a floating near-black sidebar (`#212121`), and quiet accents —
+lilac `#9E5ECE`, light green `#C5F2A1`, pink `#D6739B`. Everything is flat: 1px
+hairlines, 10–18px radii, at most a whisper of shadow. Inter does the talking;
+a mono face marks metadata only. No gradients, no glows, no emoji icons.
 
-- **Every outline marks a real boundary.** Outlines are drawn as box-shadow
-  rings so they can carry the wobbly radius; shadows are hard offsets, never
-  blurs.
-- **One accent colour.** The blue thread: primary actions, the active nav pill,
-  underlines, the header wave. Status stamp colours are the only other hues.
+- **Chrome lives in the sidebar.** A dark, rounded, floating panel holds the
+  logo, the nav (active item in lilac on a lilac wash), and at the bottom the
+  signed-in email, theme switch, Password and Sign out. On phones it becomes
+  a slim sticky top bar.
+- **Colour means state, not decoration.** One accent family (lilac for brand
+  and primary UI, green for the main CTA and positive deltas, pink for
+  destructive/negative, amber for warnings). Statuses are soft tinted pills
+  with a dot — one hue per status.
+- **Cards are flat surfaces.** `var(--card)` fill, 1px `var(--line)` border,
+  `var(--r-lg)` radius. Wide chart cards are the dark hero panels (`--dark`)
+  with lilac/green data marks on muted tracks.
 - **The resume preview is the exception.** It stays a plain white sheet with no
   app chrome, because it must look exactly like the file the ATS receives.
   It does mirror the export's style settings (font, sizes, spacing, margins,
   colours, text-glyph icons) — the default style is the plain ATS-safe look,
   and anything the user changes must show up in the preview, or the preview
   would be a lie. See ADR-0004.
+- **The preloader is part of the brand.** A full-screen overlay (inline in
+  `index.html` so it paints before the bundle) shows the lilac knot mark, the
+  wordmark and an indeterminate bar; it fades out once the session check
+  resolves, with a hard timeout fallback so it can never get stuck.
 - **Motion is feedback, not decoration.** Transitions stay under 250 ms and
-  communicate a state change. Buttons physically press (offset shadow
-  collapses) rather than glow.
+  communicate a state change; honour `prefers-reduced-motion`.
 
 ### Type
 
-Three families, each with one job:
+Two families, each with one job:
 
 | Token | Family | Used for |
 | --- | --- | --- |
-| `--font-ui` / `--font-display` | Geist (600–650, tight tracking `-0.03em` to `-0.04em`) | Everything visible: body, buttons, huge page titles, card titles, stat numbers |
-| `--font-mono` | Geist Mono | Metadata only: timestamps, counts, version tags, eyebrows, stamps |
-| `--font-serif` | Times New Roman italic | Brand accent words (the login tagline, headline mark) — the one serif, in the accent colour |
+| `--font-ui` / `--font-display` | Inter (400–800, tight tracking `-0.02em` to `-0.04em` on headings) | Everything visible: body, buttons, page titles, card titles, stat numbers |
+| `--font-mono` | ui-monospace stack | Metadata only: timestamps, counts, version tags, eyebrows |
 
-**Readability beats character.** Titles originally used a high-contrast
-display serif (Instrument Serif); its hairline strokes made card titles *less*
-legible than the body text beneath them. Geist has a large x-height, so it
-survives both poster sizes and card-title size.
-
-If you change the display face, check it at **card-title size (~1.2rem)**, not
-just at page-title size. That is where display faces fail.
-
+**Readability beats character.** If you change the display face, check it at
+**card-title size (~1rem)**, not just at page-title size. That is where
+display faces fail.
 ---
 
 ## 6. Testing

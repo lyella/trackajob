@@ -538,7 +538,7 @@ export function JobsPanel({
             Import history
           </Button>
           <Button
-            variant="primary"
+            variant="accent"
             onClick={() => {
               // Open, never toggle: closing a half-filled form from the header
               // is a surprise. The panel has its own Close control.
@@ -827,7 +827,7 @@ export function JobsPanel({
           icon="briefcase"
           title="No applications yet"
           action={
-            <Button variant="primary" onClick={() => setAddOpen(true)}>
+            <Button variant="accent" onClick={() => setAddOpen(true)}>
               Add your first job post
             </Button>
           }
@@ -1139,14 +1139,19 @@ export function JobsPanel({
                                   />
                                 )}
                               </Field>
-                              <Button
-                                variant="primary"
-                                loading={tailoringJobId === j.id}
-                                disabled={tailorResumeId == null || tailoringJobId !== null}
-                                onClick={() => void runTailor(j.id)}
-                              >
-                                {tailoringJobId === j.id ? 'Tailoring…' : 'Tailor resume'}
-                              </Button>
+                              <div className="field tailor-submit">
+                                <span className="field-label" aria-hidden="true">
+                                  {'\u00A0'}
+                                </span>
+                                <Button
+                                  variant="primary"
+                                  loading={tailoringJobId === j.id}
+                                  disabled={tailorResumeId == null || tailoringJobId !== null}
+                                  onClick={() => void runTailor(j.id)}
+                                >
+                                  {tailoringJobId === j.id ? 'Tailoring…' : 'Tailor resume'}
+                                </Button>
+                              </div>
                             </div>
 
                             <div className="cluster" style={{ gap: '0.35rem' }}>

@@ -91,6 +91,10 @@ def tailor_resume(
     # The model only rewrites content, never presentation: keep the base
     # version's style so a tailored export looks like the resume it came from.
     new_content.style = base_content.style
+    # A model that drops the optional title field must not silently strip the
+    # headline from the tailored copy.
+    if not new_content.title:
+        new_content.title = base_content.title
 
     next_version = base_row.version + 1
     row = ResumeVersion(
