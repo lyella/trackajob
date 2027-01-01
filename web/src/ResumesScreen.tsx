@@ -1,7 +1,15 @@
-import { useState } from 'react'
-import { api, emptyResume, errorMessage, ResumeOut } from './types'
+import { useEffect, useState } from 'react'
+import {
+  api,
+  BulkDeleteResult,
+  emptyResume,
+  errorMessage,
+  ResumeOut,
+} from './types'
 import { relativeTime } from './format'
-import { Button, ConfirmDialog, EmptyState, Field, Loading, useToast } from './ui'
+import { Alert, Button, ConfirmDialog, EmptyState, Field, Loading, useToast } from './ui'
+import { BulkDeleteToolbar } from './BulkDeleteToolbar'
+import { pruneSelection, toggleId } from './bulkSelection'
 
 /** Resumes list. Each resume is a card with its version count and a direct
  * route into the editor, plus rename and delete so the list is not a
@@ -21,6 +29,29 @@ export function ResumesScreen({
   const [renameValue, setRenameValue] = useState('')
   const [deleting, setDeleting] = useState<ResumeOut | null>(null)
   const [busy, setBusy] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set())
+  const [bulkDeleting, setBulkDeleting] = useState<ResumeOut[] | null>(null)
+  const [bulkDeleteError, setBulkDeleteError] = useState('')
+
+  useEffect(() => {
+    setSelectedIds((current) => pruneSelection(current, resumes ?? []))
+  }, [resumes])
+
+  function toggleResume(id: number) {
+    setSelectedIds((current) => pruneSelection(toggleId(current, id), resumes ?? []))
+  }
+
+  function openBulkDelete(ids: number[]) {
+    if (busy || ids.length === 0) return
+    const idSet = new Set(ids)
+    const selected = (resumes ?? []).filter((resume) => idSet.has(resume.id))
+    if (selected.length !== ids.length) {
+      toast('That selection is out of date. Review the current list and try again.', 'error')
+      return
+    }
+    setBulkDeleteError('')
+    setBulkDeleting(selected)
+  }
 
   async function create() {
     setCreating(true)
@@ -77,8 +108,42 @@ export function ResumesScreen({
     }
   }
 
+  async function confirmBulkDelete() {
+    if (!bulkDeleting || busy) return
+    const ids = bulkDeleting.map((resume) => resume.id)
+    let deleteSucceeded = false
+    setBusy(true)
+    setBulkDeleteError('')
+    try {
+      const result = await api<BulkDeleteResult>('/api/resumes/bulk-delete', {
+        method: 'POST',
+        body: JSON.stringify({ ids }),
+      })
+      deleteSucceeded = true
+      setSelectedIds(new Set())
+      setBulkDeleting(null)
+      toast(
+        `Deleted ${result.deleted_count} resume${result.deleted_count === 1 ? '' : 's'}.`,
+        'success'
+      )
+      await onChanged()
+    } catch (e) {
+      if (deleteSucceeded) {
+        toast(`Delete succeeded, but the list could not be refreshed. ${errorMessage(e)}`, 'error')
+      } else {
+        setBulkDeleteError(`${errorMessage(e)} No resumes were deleted.`)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const totalVersions =
     resumes?.reduce((sum, r) => sum + Math.max(r.latest_version, 0), 0) ?? 0
+  const bulkVersionCount =
+    bulkDeleting?.reduce((sum, resume) => sum + Math.max(resume.latest_version, 0), 0) ?? 0
+  const bulkDeleteCount = bulkDeleting?.length ?? 0
+  const bulkDeleteNoun = bulkDeleteCount === 1 ? 'resume' : 'resumes'
 
   return (
     <div className="page">
@@ -121,9 +186,27 @@ export function ResumesScreen({
             </div>
           </div>
 
+          <BulkDeleteToolbar
+            items={resumes}
+            selectedIds={selectedIds}
+            onSelectionChange={setSelectedIds}
+            onDelete={openBulkDelete}
+            noun="resume"
+            busy={busy && bulkDeleting !== null}
+            disabled={busy}
+          />
+
           <ul className="card-list" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
             {resumes.map((r) => (
               <li key={r.id} className="resume-card">
+                <input
+                  type="checkbox"
+                  className="bulk-checkbox"
+                  checked={selectedIds.has(r.id)}
+                  disabled={busy}
+                  onChange={() => toggleResume(r.id)}
+                  aria-label={`Select resume ${r.name}`}
+                />
                 <div className="resume-card-main">
                   <a
                     className="resume-card-title"
@@ -220,6 +303,31 @@ export function ResumesScreen({
           Applications that were sent with one of these versions keep their record, but the
           link to the resume version is removed. This cannot be undone.
         </p>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={bulkDeleting !== null}
+        title={`Delete ${bulkDeleteCount} ${bulkDeleteNoun}?`}
+        confirmLabel={`Delete ${bulkDeleteCount} ${bulkDeleteNoun}`}
+        cancelLabel="Keep resumes"
+        busy={busy}
+        onCancel={() => {
+          setBulkDeleting(null)
+          setBulkDeleteError('')
+        }}
+        onConfirm={confirmBulkDelete}
+      >
+        <p>
+          <strong>
+            {bulkDeleteCount} selected {bulkDeleteNoun}
+          </strong>{' '}
+          will be permanently deleted, together with <strong>{bulkVersionCount} total versions</strong>.
+        </p>
+        <p className="small muted">
+          Applications that used these versions keep their records, but their resume links will
+          be removed. This cannot be undone.
+        </p>
+        {bulkDeleteError && <Alert tone="error">{bulkDeleteError}</Alert>}
       </ConfirmDialog>
     </div>
   )

@@ -6,6 +6,8 @@ from app.db import get_db
 from app.deps import get_current_user
 from app.models import JobPost, Resume, ResumeVersion, User
 from app.schemas import (
+    BulkDeleteIn,
+    BulkDeleteOut,
     ResumeContent,
     ResumeCreate,
     ResumeOut,
@@ -117,6 +119,55 @@ def rename_resume(
     resume.name = payload.name
     db.commit()
     return _resume_out(db, resume)
+
+
+@router.post("/bulk-delete")
+def bulk_delete_resumes(
+    payload: BulkDeleteIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> BulkDeleteOut:
+    """Delete complete resume histories and detach links in one transaction."""
+    resumes = list(
+        db.execute(
+            select(Resume).where(
+                Resume.user_id == user.id,
+                Resume.id.in_(payload.ids),
+            )
+        ).scalars()
+    )
+    if len(resumes) != len(payload.ids):
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                "One or more resumes could not be found. "
+                "Refresh and try again; nothing was deleted."
+            ),
+        )
+
+    resume_ids = [resume.id for resume in resumes]
+    version_ids = (
+        select(ResumeVersion.id)
+        .where(ResumeVersion.resume_id.in_(resume_ids))
+        .scalar_subquery()
+    )
+    db.execute(
+        update(JobPost)
+        .where(
+            JobPost.user_id == user.id,
+            JobPost.resume_version_id.in_(version_ids),
+        )
+        .values(resume_version_id=None)
+    )
+    db.execute(delete(ResumeVersion).where(ResumeVersion.resume_id.in_(resume_ids)))
+    db.execute(
+        delete(Resume).where(
+            Resume.user_id == user.id,
+            Resume.id.in_(resume_ids),
+        )
+    )
+    db.commit()
+    return BulkDeleteOut(deleted_count=len(resumes))
 
 
 @router.delete("/{resume_id}", status_code=204)
