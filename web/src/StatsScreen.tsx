@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api, errorMessage } from './types'
-import { Alert, Button, EmptyState, Loading, useToast } from './ui'
+import { Alert, Button, EmptyState, Loading, TableScroll, useToast } from './ui'
 
 type Stats = {
   totals: {
@@ -359,32 +359,34 @@ export function StatsScreen() {
                   <h2>Which resume version gets replies</h2>
                   <span className="chart-note">Applications linked to the version that was sent</span>
                 </header>
-                <table className="version-table">
-                  <thead>
-                    <tr>
-                      <th>Resume version</th>
-                      <th className="tabular">Tracked</th>
-                      <th className="tabular">Applied</th>
-                      <th className="tabular">Responded</th>
-                      <th className="tabular">Offers</th>
-                      <th className="tabular">Response %</th>
-                      <th className="tabular">Offer %</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {stats.by_resume_version.map((row) => (
-                      <tr key={row.version}>
-                        <td>{row.version}</td>
-                        <td className="tabular">{row.tracked}</td>
-                        <td className="tabular">{row.applied}</td>
-                        <td className="tabular">{row.responded}</td>
-                        <td className="tabular">{row.offers}</td>
-                        <td className="tabular">{row.response_rate}%</td>
-                        <td className="tabular">{row.offer_rate}%</td>
+                <TableScroll label="Resume version statistics">
+                  <table className="version-table">
+                    <thead>
+                      <tr>
+                        <th>Resume version</th>
+                        <th className="tabular">Tracked</th>
+                        <th className="tabular">Applied</th>
+                        <th className="tabular">Responded</th>
+                        <th className="tabular">Offers</th>
+                        <th className="tabular">Response %</th>
+                        <th className="tabular">Offer %</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {stats.by_resume_version.map((row) => (
+                        <tr key={row.version}>
+                          <td>{row.version}</td>
+                          <td className="tabular">{row.tracked}</td>
+                          <td className="tabular">{row.applied}</td>
+                          <td className="tabular">{row.responded}</td>
+                          <td className="tabular">{row.offers}</td>
+                          <td className="tabular">{row.response_rate}%</td>
+                          <td className="tabular">{row.offer_rate}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </TableScroll>
               </section>
             )}
 
