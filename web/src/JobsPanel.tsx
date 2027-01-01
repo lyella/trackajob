@@ -5,6 +5,15 @@ import { BatchImportPanel } from './BatchImportPanel'
 import { bookmarkletUrl } from './bookmarklet'
 import { describeJobImport } from './jobImport'
 import {
+  defaultSortDirection,
+  parseSortChoice,
+  SORT_CHOICES,
+  sortJobs,
+  type SortDirection,
+  type SortField,
+} from './jobSorting'
+import type { ApplicationQueryPatch } from './router'
+import {
   isFollowUpDue,
   isSnoozed,
   nextActionKind,
@@ -119,6 +128,8 @@ export function JobsPanel({
   onImportConsumed,
   statusFilter,
   search,
+  sort,
+  dir,
   focusJobId,
   onQueryChange,
 }: {
@@ -127,8 +138,10 @@ export function JobsPanel({
   onImportConsumed: () => void
   statusFilter?: string
   search: string
+  sort?: SortField
+  dir?: SortDirection
   focusJobId?: number
-  onQueryChange: (patch: Partial<{ status?: string; q?: string; job?: number }>) => void
+  onQueryChange: (patch: ApplicationQueryPatch) => void
 }) {
   const toast = useToast()
   const [jobs, setJobs] = useState<Job[] | null>(null)
@@ -168,6 +181,9 @@ export function JobsPanel({
   const filter = (statusFilter ?? 'all') as JobStatus | 'all' | 'followup' | 'next'
   const [today, setToday] = useState(() => utcDateInputValue())
   const debouncedSearch = useDebounced(search, 150)
+  const sortField = sort ?? 'updated'
+  const sortDirection = dir ?? defaultSortDirection(sortField)
+  const sortChoice = `${sortField}:${sortDirection}`
 
   // Time-based queues must also expire while the tab stays open overnight.
   useEffect(() => {
@@ -494,7 +510,7 @@ export function JobsPanel({
 
   const shown = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase()
-    return (jobs ?? []).filter((j) => {
+    const filtered = (jobs ?? []).filter((j) => {
       if (filter === 'next' && !nextActionKind(j, today)) return false
       if (filter === 'followup' && !isFollowUpDue(j, today)) return false
       if (
@@ -511,7 +527,8 @@ export function JobsPanel({
         .toLowerCase()
         .includes(q)
     })
-  }, [jobs, filter, debouncedSearch, today])
+    return sortJobs(filtered, sortField, sortDirection)
+  }, [jobs, filter, debouncedSearch, today, sortField, sortDirection])
 
   const activeCount = counts.applied + counts.interview + counts.offer
   const isEmpty = jobs !== null && jobs.length === 0
@@ -850,6 +867,28 @@ export function JobsPanel({
                 placeholder="Search role, company, notes…"
                 aria-label="Search applications"
               />
+            </div>
+            <div className="sort-control">
+              <label htmlFor="application-sort">Sort by</label>
+              <select
+                id="application-sort"
+                value={sortChoice}
+                onChange={(e) => {
+                  const choice = parseSortChoice(e.target.value)
+                  if (choice) {
+                    onQueryChange({ sort: choice.field, dir: choice.direction })
+                  }
+                }}
+              >
+                {SORT_CHOICES.map((choice) => {
+                  const value = `${choice.field}:${choice.direction}`
+                  return (
+                    <option key={value} value={value}>
+                      {choice.label}
+                    </option>
+                  )
+                })}
+              </select>
             </div>
             <div className="filter-chips" role="group" aria-label="Filter by status">
               <button

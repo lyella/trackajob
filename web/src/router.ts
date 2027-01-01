@@ -1,4 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
+import {
+  parseSortDirection,
+  parseSortField,
+  type SortDirection,
+  type SortField,
+} from './jobSorting'
+
+export type ApplicationQueryPatch = Partial<{
+  status?: string
+  q?: string
+  job?: number
+  sort?: SortField
+  dir?: SortDirection
+}>
 
 /** A tiny hash router. The app is served as a single page from one Vercel
  * function, so hash routes need no server rewrite rules and keep working on
@@ -7,7 +21,14 @@ import { useCallback, useEffect, useState } from 'react'
 export type Route =
   | { name: 'resumes' }
   | { name: 'resume'; id: number }
-  | { name: 'applications'; status?: string; q?: string; job?: number }
+  | {
+      name: 'applications'
+      status?: string
+      q?: string
+      job?: number
+      sort?: SortField
+      dir?: SortDirection
+    }
   | { name: 'stats' }
   | { name: 'login' }
   | { name: 'reset-password'; token: string }
@@ -21,11 +42,15 @@ export function parseHash(hash: string): Route {
 
   if (segments[0] === 'applications' || segments[0] === 'next') {
     const job = Number(params.get('job'))
+    const sort = parseSortField(params.get('sort'))
+    const dir = sort ? parseSortDirection(params.get('dir')) : undefined
     return {
       name: 'applications',
       status: segments[0] === 'next' ? 'next' : (params.get('status') ?? undefined),
       q: params.get('q') ?? undefined,
       job: Number.isFinite(job) && job > 0 ? job : undefined,
+      ...(sort ? { sort } : {}),
+      ...(dir ? { dir } : {}),
     }
   }
   if (segments[0] === 'stats') return { name: 'stats' }
@@ -59,6 +84,8 @@ export function routeToHash(route: Route): string {
       }
       if (route.q) p.set('q', route.q)
       if (route.job) p.set('job', String(route.job))
+      if (route.sort) p.set('sort', route.sort)
+      if (route.sort && route.dir) p.set('dir', route.dir)
       const qs = p.toString()
       return `${base}${qs ? `?${qs}` : ''}`
     }
@@ -92,7 +119,7 @@ export function useRoute() {
   /** Updates only the query bits of the applications route, so filters and
    * search survive a refresh and can be shared as a link. */
   const setApplicationQuery = useCallback(
-    (patch: Partial<{ status?: string; q?: string; job?: number }>) => {
+    (patch: ApplicationQueryPatch) => {
       const current = parseHash(window.location.hash)
       const base =
         current.name === 'applications'
@@ -100,6 +127,16 @@ export function useRoute() {
           : ({ name: 'applications' } as Extract<Route, { name: 'applications' }>)
       const next = { ...base, ...patch }
       if (patch.job === undefined) delete next.job
+      if ('sort' in patch) {
+        if (patch.sort === undefined) {
+          delete next.sort
+          delete next.dir
+        } else if (!('dir' in patch)) {
+          // A new field uses its own natural direction unless one is given.
+          delete next.dir
+        }
+      }
+      if ('dir' in patch && patch.dir === undefined) delete next.dir
       const hash = routeToHash(next)
       if (window.location.hash === hash) return
       history.replaceState(null, '', hash)
