@@ -1,8 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { api, errorMessage, ResumeContent, ResumeOut } from './types'
+import {
+  api,
+  BulkDeleteResult,
+  errorMessage,
+  ResumeContent,
+  ResumeOut,
+} from './types'
 import { DiffView } from './DiffView'
 import { BatchImportPanel } from './BatchImportPanel'
 import { ApplicationsRail } from './ApplicationsRail'
+import { BulkDeleteToolbar } from './BulkDeleteToolbar'
+import { pruneSelection, toggleId } from './bulkSelection'
 import { bookmarkletUrl } from './bookmarklet'
 import { describeJobImport } from './jobImport'
 import { updateJobStatus } from './jobStatus'
@@ -158,6 +166,10 @@ export function JobsPanel({
   const [deleting, setDeleting] = useState<Job | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [editing, setEditing] = useState<Job | null>(null)
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set())
+  const [bulkDeleting, setBulkDeleting] = useState<Job[] | null>(null)
+  const [bulkDeleteError, setBulkDeleteError] = useState('')
+  const actionsLocked = actionBusyId !== null || deleteBusy
 
   const [tailorJobId, setTailorJobId] = useState<number | null>(null)
   const [tailorResumeId, setTailorResumeId] = useState<number | null>(null)
@@ -414,7 +426,7 @@ export function JobsPanel({
     const result = await updateJobStatus(
       job,
       next,
-      actionBusyId !== null,
+      actionsLocked,
       () =>
         api<Job>(`/api/jobs/${job.id}`, {
           method: 'PATCH',
@@ -440,7 +452,7 @@ export function JobsPanel({
   }
 
   async function runJobAction(id: number, data: Partial<Job>, message: string) {
-    if (actionBusyId !== null) return
+    if (actionsLocked) return
     setActionBusyId(id)
     try {
       const updated = await patch(id, data)
@@ -451,7 +463,7 @@ export function JobsPanel({
   }
 
   async function confirmDelete() {
-    if (!deleting) return
+    if (!deleting || actionsLocked) return
     setDeleteBusy(true)
     try {
       await api(`/api/jobs/${deleting.id}`, { method: 'DELETE' })
@@ -564,8 +576,61 @@ export function JobsPanel({
     return sortJobs(filtered, sortField, sortDirection)
   }, [jobs, filter, debouncedSearch, today, sortField, sortDirection])
 
+  useEffect(() => {
+    setSelectedIds((current) => pruneSelection(current, shown))
+  }, [shown])
+
+  function toggleJob(id: number) {
+    setSelectedIds((current) => pruneSelection(toggleId(current, id), shown))
+  }
+
+  function openBulkDelete(ids: number[]) {
+    if (actionsLocked || ids.length === 0) return
+    const idSet = new Set(ids)
+    const selected = shown.filter((job) => idSet.has(job.id))
+    if (selected.length !== ids.length) {
+      toast('That selection is out of date. Review the current list and try again.', 'error')
+      return
+    }
+    setBulkDeleteError('')
+    setBulkDeleting(selected)
+  }
+
+  async function confirmBulkDelete() {
+    if (!bulkDeleting || actionsLocked) return
+    const ids = bulkDeleting.map((job) => job.id)
+    let deleteSucceeded = false
+    setDeleteBusy(true)
+    setBulkDeleteError('')
+    try {
+      const result = await api<BulkDeleteResult>('/api/jobs/bulk-delete', {
+        method: 'POST',
+        body: JSON.stringify({ ids }),
+      })
+      deleteSucceeded = true
+      const deleted = new Set(ids)
+      setJobs((current) => (current ?? []).filter((job) => !deleted.has(job.id)))
+      setSelectedIds(new Set())
+      setBulkDeleting(null)
+      toast(
+        `Deleted ${result.deleted_count} application${result.deleted_count === 1 ? '' : 's'}.`,
+        'success'
+      )
+    } catch (e) {
+      if (deleteSucceeded) {
+        toast(`Delete succeeded, but the list could not be updated. ${errorMessage(e)}`, 'error')
+      } else {
+        setBulkDeleteError(`${errorMessage(e)} No applications were deleted.`)
+      }
+    } finally {
+      setDeleteBusy(false)
+    }
+  }
+
   const activeCount = counts.applied + counts.interview + counts.offer
   const isEmpty = jobs !== null && jobs.length === 0
+  const bulkDeleteCount = bulkDeleting?.length ?? 0
+  const bulkDeleteNoun = bulkDeleteCount === 1 ? 'application' : 'applications'
 
   return (
     <div className="page applications-page">
@@ -959,6 +1024,18 @@ export function JobsPanel({
             </div>
           </div>
 
+          {shown.length > 0 && (
+            <BulkDeleteToolbar
+              items={shown}
+              selectedIds={selectedIds}
+              onSelectionChange={setSelectedIds}
+              onDelete={openBulkDelete}
+              noun="application"
+              busy={deleteBusy && bulkDeleting !== null}
+              disabled={actionsLocked}
+            />
+          )}
+
           {shown.length === 0 ? (
             <EmptyState
               icon={filter === 'next' && !debouncedSearch.trim() ? 'briefcase' : 'search'}
@@ -1006,6 +1083,14 @@ export function JobsPanel({
                     aria-busy={actionBusyId === j.id}
                   >
                     <div className="job-head">
+                      <input
+                        type="checkbox"
+                        className="bulk-checkbox"
+                        checked={selectedIds.has(j.id)}
+                        disabled={actionsLocked}
+                        onChange={() => toggleJob(j.id)}
+                        aria-label={`Select application ${jobHeading(j.title, j.company)}`}
+                      />
                       <div className="job-heading">
                         <div className="job-title" id={`job-${j.id}-title`}>
                           {j.title}
@@ -1047,7 +1132,7 @@ export function JobsPanel({
                         <select
                           id={`status-${j.id}`}
                           value={j.status}
-                          disabled={actionBusyId !== null}
+                          disabled={actionsLocked}
                           onChange={(e) => void changeStatus(j, e.target.value as JobStatus)}
                         >
                           {STATUSES.map((s) => (
@@ -1060,7 +1145,7 @@ export function JobsPanel({
                           <Button
                             size="sm"
                             variant="primary"
-                            disabled={actionBusyId !== null}
+                            disabled={actionsLocked}
                             onClick={() =>
                               void runJobAction(
                                 j.id,
@@ -1076,7 +1161,7 @@ export function JobsPanel({
                           (snoozed ? (
                             <Button
                               size="sm"
-                              disabled={actionBusyId !== null}
+                              disabled={actionsLocked}
                               onClick={() =>
                                 void runJobAction(
                                   j.id,
@@ -1090,7 +1175,7 @@ export function JobsPanel({
                           ) : (
                             <Button
                               size="sm"
-                              disabled={actionBusyId !== null}
+                              disabled={actionsLocked}
                               onClick={() => {
                                 const until = snoozeDateFromNow(7)
                                 void runJobAction(
@@ -1124,6 +1209,7 @@ export function JobsPanel({
                           variant="ghost"
                           iconOnly
                           aria-label={`Delete ${jobHeading(j.title, j.company)}`}
+                          disabled={actionsLocked}
                           onClick={() => setDeleting(j)}
                         >
                           🗑
@@ -1406,6 +1492,30 @@ export function JobsPanel({
           notes and status history will be permanently deleted. The resume itself is not
           affected.
         </p>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={bulkDeleting !== null}
+        title={`Delete ${bulkDeleteCount} ${bulkDeleteNoun}?`}
+        confirmLabel={`Delete ${bulkDeleteCount} ${bulkDeleteNoun}`}
+        cancelLabel="Keep applications"
+        busy={deleteBusy}
+        onCancel={() => {
+          setBulkDeleting(null)
+          setBulkDeleteError('')
+        }}
+        onConfirm={confirmBulkDelete}
+      >
+        <p>
+          <strong>
+            {bulkDeleteCount} selected {bulkDeleteNoun}
+          </strong>{' '}
+          will be permanently deleted, including all notes and status history.
+        </p>
+        <p className="small muted">
+          Resumes are not affected. This cannot be undone.
+        </p>
+        {bulkDeleteError && <Alert tone="error">{bulkDeleteError}</Alert>}
       </ConfirmDialog>
 
       <EditJobDialog

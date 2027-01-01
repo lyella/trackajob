@@ -6,13 +6,20 @@ import json
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.deps import get_current_user
 from app.models import JobPost, Resume, ResumeVersion, User, utcnow
-from app.schemas import JobCreate, JobOut, JobStatusEntry, JobUpdate
+from app.schemas import (
+    BulkDeleteIn,
+    BulkDeleteOut,
+    JobCreate,
+    JobOut,
+    JobStatusEntry,
+    JobUpdate,
+)
 from app.stats import follow_up_status
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
@@ -176,6 +183,39 @@ def update_job(
         job.status_history = json.dumps(history)
     db.commit()
     return _job_out(db, job)
+
+
+@router.post("/bulk-delete")
+def bulk_delete_jobs(
+    payload: BulkDeleteIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> BulkDeleteOut:
+    """Delete a reviewed batch atomically, without crossing account boundaries."""
+    jobs = list(
+        db.execute(
+            select(JobPost).where(
+                JobPost.user_id == user.id,
+                JobPost.id.in_(payload.ids),
+            )
+        ).scalars()
+    )
+    if len(jobs) != len(payload.ids):
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                "One or more applications could not be found. "
+                "Refresh and try again; nothing was deleted."
+            ),
+        )
+    db.execute(
+        delete(JobPost).where(
+            JobPost.user_id == user.id,
+            JobPost.id.in_(payload.ids),
+        )
+    )
+    db.commit()
+    return BulkDeleteOut(deleted_count=len(jobs))
 
 
 @router.delete("/{job_id}", status_code=204)

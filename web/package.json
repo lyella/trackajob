@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "test": "node --test tests/applicationsRail.test.cjs tests/encouragement.test.cjs tests/jobImport.test.cjs tests/jobSorting.test.cjs tests/jobStatus.test.cjs tests/nextActions.test.cjs tests/resumeStyle.test.cjs tests/router.test.cjs",
+    "test": "node --test tests/applicationsRail.test.cjs tests/bulkDelete.test.cjs tests/encouragement.test.cjs tests/jobImport.test.cjs tests/jobSorting.test.cjs tests/jobStatus.test.cjs tests/nextActions.test.cjs tests/resumeStyle.test.cjs tests/router.test.cjs",
     "preview": "vite preview"
   },
   "dependencies": {
