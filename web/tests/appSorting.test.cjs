@@ -51,7 +51,7 @@ const jobs = [
     company: 'Zeta',
     source: 'LinkedIn',
     url: 'https://example.com/beta',
-    description: '',
+    description: 'HEAVY_DESCRIPTION_MARKER',
     status: 'applied',
     notes: '',
     status_history: [],
@@ -135,4 +135,20 @@ test('JobsPanel sort props update the selected option and actual card order', ()
     'the chosen sort option should be selected',
   )
   assert.deepEqual(renderedJobOrder(sortedHtml), [2, 1])
+})
+
+test('closed job descriptions stay out of the list render', () => {
+  const html = renderPanel({})
+  assert.ok(!html.includes('HEAVY_DESCRIPTION_MARKER'))
+  assert.match(html, /<details class="job-desc"><summary>Job description<\/summary><\/details>/)
+})
+
+test('selection pruning is tied to filtering rather than sort order', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../src/JobsPanel.tsx'), 'utf8')
+  const effect = source.match(
+    /setSelectedIds\(\(current\) => pruneSelection\(current, (\w+)\)\)\s*\}, \[(\w+)\]\)/,
+  )
+  assert.ok(effect, 'the selection pruning effect should exist')
+  assert.equal(effect[1], 'filtered')
+  assert.equal(effect[2], 'filtered')
 })
