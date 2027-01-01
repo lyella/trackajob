@@ -330,7 +330,9 @@ export function BatchImportPanel({
           <p>
             Indeed does not offer a general application-history export. Paste your own list as{' '}
             <code>Title | Company | URL | YYYY-MM-DD | Source</code>. Dates like 01/02/2026 are
-            rejected as ambiguous rather than guessed.
+            rejected as ambiguous rather than guessed. Spreadsheet date-times such as{' '}
+            <code>12/25/26, 9:54 AM</code> are accepted using Excel&apos;s year pivot; quote them
+            in CSV. Date-only values still need a four-digit year.
           </p>
           <a
             href="https://www.linkedin.com/help/linkedin/answer/a1339364/downloading-your-account-data"

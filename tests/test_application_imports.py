@@ -37,6 +37,12 @@ def _commit(client, payload, selected_rows, preview=None):
     )
 
 
+def _check_duplicate(client, payload):
+    response = client.post("/api/jobs/import/check-duplicate", json=payload)
+    assert response.status_code == 200, response.text
+    return response.json()["match"]
+
+
 def test_import_endpoints_require_auth(client):
     payload = {"text": LINKEDIN_CSV, "source": "LinkedIn"}
     assert client.post("/api/jobs/import/preview", json=payload).status_code == 401
@@ -44,6 +50,12 @@ def test_import_endpoints_require_auth(client):
         client.post(
             "/api/jobs/import",
             json={**payload, "selected_rows": [2], "preview_hash": "0" * 64},
+        ).status_code
+        == 401
+    )
+    assert (
+        client.post(
+            "/api/jobs/import/check-duplicate", json={"title": "Engineer"}
         ).status_code
         == 401
     )
@@ -178,6 +190,121 @@ def test_duplicate_checks_are_scoped_to_the_current_user(client, new_email):
     assert len(client.get("/api/jobs").json()) == 1
 
 
+def test_single_capture_duplicate_check_uses_shared_identity_rules(client, new_email):
+    signup(client, new_email)
+    blank = client.post("/api/jobs/import/check-duplicate", json={"title": "   "})
+    assert blank.status_code == 422
+    created = client.post(
+        "/api/jobs",
+        json={
+            "title": "Engineer",
+            "company": "Acme",
+            "url": "https://ph.indeed.com/viewjob?jk=abc123&hl=en",
+            "status": "applied",
+        },
+    )
+    job_id = created.json()["id"]
+
+    exact = _check_duplicate(
+        client,
+        {
+            "title": "Engineer",
+            "company": "Acme",
+            "url": "https://ph.indeed.com/viewjob?from=post_apply&tk=one&jk=abc123&hl=en",
+        },
+    )
+    assert exact["id"] == job_id
+    assert exact["kind"] == "url"
+    assert exact["status"] == "applied"
+
+    possible = _check_duplicate(
+        client,
+        {
+            "title": "Engineer",
+            "company": "Acme",
+            "url": "https://ph.indeed.com/viewjob?jk=different",
+        },
+    )
+    assert possible["id"] == job_id
+    assert possible["kind"] == "possible"
+
+    missing_url = _check_duplicate(
+        client, {"title": "  engineer  ", "company": "acme", "url": ""}
+    )
+    assert missing_url["id"] == job_id
+    assert missing_url["kind"] == "identity"
+
+    assert (
+        _check_duplicate(
+            client,
+            {
+                "title": "Designer",
+                "company": "Beta",
+                "url": "https://example.com/other",
+            },
+        )
+        is None
+    )
+    assert [job["id"] for job in client.get("/api/jobs").json()] == [job_id]
+
+
+def test_single_capture_duplicate_check_is_user_scoped(client, new_email):
+    signup(client, new_email)
+    client.post(
+        "/api/jobs",
+        json={
+            "title": "Engineer",
+            "company": "Acme",
+            "url": "https://example.com/job",
+        },
+    )
+    client.cookies.clear()
+    signup(client, f"other-{uuid.uuid4().hex[:10]}@example.com")
+
+    assert (
+        _check_duplicate(
+            client,
+            {
+                "title": "Engineer",
+                "company": "Acme",
+                "url": "https://example.com/job",
+            },
+        )
+        is None
+    )
+
+
+def test_single_capture_duplicate_check_prefers_exact_url(client, new_email):
+    signup(client, new_email)
+    exact = client.post(
+        "/api/jobs",
+        json={
+            "title": "Engineer",
+            "company": "Acme",
+            "url": "https://example.com/jobs/one",
+        },
+    ).json()
+    client.post(
+        "/api/jobs",
+        json={
+            "title": "Engineer",
+            "company": "Acme",
+            "url": "https://example.com/jobs/two",
+        },
+    )
+
+    match = _check_duplicate(
+        client,
+        {
+            "title": "Engineer",
+            "company": "Acme",
+            "url": "http://EXAMPLE.com:80/jobs/one?utm_source=email",
+        },
+    )
+    assert match["id"] == exact["id"]
+    assert match["kind"] == "url"
+
+
 def test_invalid_rows_are_visible_and_never_saved(client, new_email):
     signup(client, new_email)
     text = """Title,Company,URL,Applied Date
@@ -247,6 +374,59 @@ Engineer,Acme,https://example.com/jobs/one;session=def?ref=other,2026-01-01
     assert preview["rows"][2]["duplicate"] == "", "generic ref keys are not discarded"
     result = _commit(client, payload, [3], preview)
     assert result.json()["created_count"] == 1
+
+
+def test_indeed_tracking_params_dedupe_without_collapsing_vacancy_keys(client, new_email):
+    signup(client, new_email)
+    created = client.post(
+        "/api/jobs",
+        json={
+            "title": "Engineer",
+            "company": "Acme",
+            "url": "https://ph.indeed.com/viewjob?jk=abc123&hl=en",
+            "status": "applied",
+        },
+    )
+    assert created.status_code == 201
+    payload = {
+        "text": """Title,Company,URL,Applied Date
+Engineer,Acme,https://ph.indeed.com/viewjob?from=app-tracker-post_apply-appcard&tk=one&jk=abc123&hl=en,2026-01-01
+Engineer,Acme,https://ph.indeed.com/viewjob?jk=abc123&hl=en&tk=two,2026-01-01
+Engineer,Acme,https://ph.indeed.com/viewjob?jk=different&from=post_apply&tk=one,2026-01-01
+Engineer,Acme,https://ph.indeed.com/viewjob?jk=abc123&hl=en&ref=other,2026-01-01
+""",
+        "source": "",
+    }
+
+    preview = _preview(client, payload)
+    assert preview["rows"][0]["duplicate_kind"] == "existing"
+    assert preview["rows"][1]["duplicate_kind"] == "existing"
+    assert preview["rows"][2]["duplicate"] == "", "jk identifies the vacancy"
+    assert preview["rows"][3]["duplicate"] == "", "generic ref keys are preserved"
+    result = _commit(client, payload, [4, 5], preview)
+    assert result.json()["created_count"] == 2
+
+
+def test_indeed_tracking_cleanup_does_not_apply_to_other_hosts(client, new_email):
+    signup(client, new_email)
+    created = client.post(
+        "/api/jobs",
+        json={
+            "title": "Engineer",
+            "company": "Acme",
+            "url": "https://example.com/job?from=one&tk=one",
+        },
+    )
+    assert created.status_code == 201
+    payload = {
+        "text": """Title,Company,URL,Applied Date
+Engineer,Acme,https://example.com/job?from=two&tk=two,2026-01-01
+""",
+        "source": "",
+    }
+
+    preview = _preview(client, payload)
+    assert preview["rows"][0]["duplicate"] == ""
 
 
 def test_pipe_import_and_missing_date_use_import_date(client, new_email):
@@ -353,6 +533,69 @@ def test_numeric_date_edges_are_never_guessed():
             f"Engineer | Acme | https://example.com/job | {raw} |", ""
         )[0]
         assert row.errors
+
+
+def test_spreadsheet_datetime_formats_and_excel_year_pivot():
+    for raw, expected in (
+        ("12/25/26, 9:54 AM", "2026-12-25"),
+        ("25/12/26, 9:54 AM", "2026-12-25"),
+        ("12/25/2026, 9:54 AM", "2026-12-25"),
+        ("01/13/29, 9:54 AM", "2029-01-13"),
+        ("01/13/30, 9:54 AM", "1930-01-13"),
+        ("12/25/26 9:54:05 PM", "2026-12-25"),
+    ):
+        row = parse_application_import(
+            f"Engineer | Acme | https://example.com/job | {raw} |", ""
+        )[0]
+        assert row.applied_on == expected, (raw, row.errors)
+        assert not row.errors
+
+
+def test_spreadsheet_datetime_rejects_ambiguity_and_invalid_times():
+    for raw, message in (
+        ("01/02/26, 9:54 AM", "ambiguous"),
+        ("12/25/26, 13:54 AM", "invalid time"),
+        ("12/25/26, 9:99 AM", "invalid time"),
+    ):
+        row = parse_application_import(
+            f"Engineer | Acme | https://example.com/job | {raw} |", ""
+        )[0]
+        assert row.applied_on == ""
+        assert any(message in error for error in row.errors)
+
+
+def test_two_digit_year_date_only_has_actionable_error():
+    spreadsheet = parse_application_import(
+        "Engineer | Acme | https://example.com/job | 12/25/26 |", ""
+    )[0]
+    assert spreadsheet.applied_on == ""
+    assert any("four-digit year" in error for error in spreadsheet.errors)
+
+    ambiguous = parse_application_import(
+        "Engineer | Acme | https://example.com/job | 01/02/26 |", ""
+    )[0]
+    assert ambiguous.applied_on == ""
+    assert any("ambiguous" in error for error in ambiguous.errors)
+    assert any("four-digit year" in error for error in ambiguous.errors)
+
+
+def test_spreadsheet_datetime_csv_import_roundtrip(client, new_email):
+    signup(client, new_email)
+    payload = {
+        "text": """Title,Company,URL,Applied Date
+Engineer,Acme,https://example.com/job,"12/25/26, 9:54 AM"
+""",
+        "source": "",
+    }
+    preview = _preview(client, payload)
+    assert preview["rows"][0]["applied_on"] == "2026-12-25"
+    assert preview["rows"][0]["errors"] == []
+
+    result = _commit(client, payload, [2], preview)
+    assert result.json()["created_count"] == 1
+    job = client.get("/api/jobs").json()[0]
+    assert job["applied_on"] == "2026-12-25"
+    assert job["status_history"] == [{"status": "applied", "at": "2026-12-25"}]
 
 
 def test_same_title_and_company_with_new_url_is_only_a_warning(client, new_email):

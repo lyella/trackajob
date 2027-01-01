@@ -176,10 +176,15 @@ warning, not an automatic skip, because those may be different vacancies.
 Duplicate checks always filter by the current user.
 
 Application dates must be ISO or otherwise unambiguous; numeric dates that
-could be day-first or month-first are rejected. A supplied date is stored as a
-date-only value in the first `applied` status-history entry, while `created_at`
-remains the actual import time. Date-only rendering avoids local-timezone day
-shifts. Imports are capped at 1 MB and 1,000 rows.
+could be day-first or month-first are rejected. Spreadsheet numeric date-times
+with AM/PM times are also accepted when day/month order is unambiguous. Their
+two-digit years follow Excel's default 2029 pivot (00-29 means 2000-2029 and
+30-99 means 1930-1999); date-only two-digit years remain rejected. Times are
+validated without shifting the supplied calendar day, and date-times containing
+commas must be quoted in CSV. A supplied date is stored as a date-only value in
+the first `applied` status-history entry, while `created_at` remains the actual
+import time. Date-only rendering avoids local-timezone day shifts. Imports are
+capped at 1 MB and 1,000 rows.
 
 ### Consequences
 
@@ -188,3 +193,35 @@ Indeed history still requires data the user supplies, such as a pasted list;
 no automatic Indeed sync is promised. Manual single-job paste and link import
 remain available. Any future board connection or scheduled sync needs a new
 terms review rather than treating this user-supplied importer as permission.
+
+## Amendment: explicit post-apply link metadata (2026-12-30)
+
+### Decision
+
+A single job URL that the user explicitly supplies or captures with the
+existing click-initiated bookmarklet/extension can carry import metadata. When
+an Indeed URL's `from` parameter contains the explicit `post_apply` marker,
+the add form prefills **Applied** and **Indeed** instead of **Interested** and
+a country subdomain. It displays a notice that the application date will be
+the day the user saves. The user still reviews and confirms every save.
+
+Indeed `from` and `tk` visit-attribution parameters are removed from the
+prefilled URL and from the batch importer's URL identity key. The `jk` vacancy
+identifier, generic parameters such as `ref`, and parameters on non-Indeed
+hosts are preserved. This prevents tracking values from defeating duplicate
+detection without collapsing distinct vacancies.
+
+Single-job capture uses a read-only, user-scoped duplicate check with the same
+identity rules before creation. The reviewer can open the existing application
+or explicitly save an intentional duplicate; different URLs with the same
+title and company are labeled only as possible duplicates. This is a warning,
+not a database uniqueness constraint.
+
+### Boundary
+
+This adds no background content script, account connection, batch extraction,
+crawling, or scheduled sync. It does not relax the review-before-save trust
+model or the earlier LinkedIn/Indeed terms decisions. Automatic history import
+still requires an official job-seeker interface or explicit platform
+permission; Indeed confirmation emails or other user-supplied data remain a
+separate scope and privacy review.

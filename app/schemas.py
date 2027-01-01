@@ -1,6 +1,7 @@
 """Request/response schemas. The resume content schema mirrors the one the
 tailoring CLI uses, so the same JSON shape flows through the whole system."""
 
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
@@ -228,6 +229,8 @@ class JobUpdate(BaseModel):
     cover_letter: str | None = Field(default=None, max_length=20000)
     # ISO timestamp of the last recruiter contact; null clears it.
     last_contact_at: str | None = None
+    # ISO calendar date (YYYY-MM-DD); null clears the snooze.
+    snoozed_until: date | None = None
 
 
 class JobOut(BaseModel):
@@ -244,7 +247,9 @@ class JobOut(BaseModel):
     sent_resume: str | None = None
     cover_letter: str = ""
     last_contact_at: str | None = None
-    # True when the application is active but has had no contact for 7+ days.
+    snoozed_until: str | None = None
+    # Raw recency flag: active with no contact for 7+ days. The UI and stats
+    # suppress this separately while snoozed_until is in the future.
     follow_up_due: bool = False
     days_since_contact: int | None = None
     # Calendar date of the first applied status, derived from status history.

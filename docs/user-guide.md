@@ -44,15 +44,27 @@ the left of each card matches the stamp.
 - **Add a job post** at the top, or paste a link and let the importer fill the
   form (paste the description too if the page needs JavaScript). The
   **Chrome extension** in `extension/` does the same from any job page with
-  one click — see `extension/README.md`.
+  one click — see `extension/README.md`. An Indeed post-apply link prefills
+  **Applied** and **Indeed**, removes visit-tracking parameters, and still
+  asks you to review and save; its application date is the save date. Before
+  any single job is saved, TrackAJob checks for an existing card and offers
+  **Open existing** or an explicit **Save anyway**. Same title and company at
+  different links is labeled as only a possible duplicate.
 - **Search** by role, company, or notes; **filter chips** narrow by status,
   and **Follow up** shows only active applications with no recruiter contact
   for 7+ days (those cards also carry an amber "FOLLOW UP · Nd" stamp).
+- **Next actions** (`#/next`) gathers follow-ups due, interview-stage cards,
+  and incomplete cards missing a company or link, in that priority order.
+  Due cards have **Log contact today** and **Snooze 7 days** buttons. You can
+  also choose a custom date in **Edit**. A snoozed card is hidden before that
+  UTC date and becomes eligible again on the date itself; open **All** to
+  **Unsnooze** it. Snoozing does not rewrite contact or status history.
 - Change the status with the dropdown on a card; the history of changes is
   shown at the bottom of the card.
 - **Tailor resume** on a card tailors a copy of your resume against that job
   post. **Edit** opens the card's details, the **cover letter you sent**, and
-  the **last recruiter contact** date (with a "Log contact today" button).
+  the **last recruiter contact** date (with a "Log contact today" button), and
+  the optional **snooze date**.
 
 ![On a phone](screenshots/06-mobile.png)
 

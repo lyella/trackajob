@@ -3,6 +3,15 @@ import { api, errorMessage, ResumeContent, ResumeOut } from './types'
 import { DiffView } from './DiffView'
 import { BatchImportPanel } from './BatchImportPanel'
 import { bookmarkletUrl } from './bookmarklet'
+import { describeJobImport } from './jobImport'
+import {
+  isFollowUpDue,
+  isSnoozed,
+  nextActionKind,
+  snoozeDateFromNow,
+  utcDateInputValue,
+  type NextActionKind,
+} from './nextActions'
 import {
   formatDateOnly,
   formatDateTime,
@@ -45,10 +54,20 @@ export type Job = {
   applied_on: string | null
   cover_letter: string
   last_contact_at: string | null
+  snoozed_until: string | null
   follow_up_due: boolean
   days_since_contact: number | null
   created_at: string
   updated_at: string
+}
+
+type DuplicateMatch = {
+  id: number
+  title: string
+  company: string
+  status: JobStatus
+  url: string
+  kind: 'url' | 'identity' | 'possible'
 }
 
 type TailorResponse = {
@@ -73,6 +92,12 @@ const emptyForm = {
   description: '',
   notes: '',
   status: 'interested' as JobStatus,
+}
+
+const NEXT_ACTION_LABELS: Record<NextActionKind, string> = {
+  followup: 'Follow up',
+  interview: 'Interview stage',
+  incomplete: 'Complete card',
 }
 
 const PROMPT_SUGGESTIONS = [
@@ -111,6 +136,7 @@ export function JobsPanel({
   const [form, setForm] = useState(emptyForm)
   const [formError, setFormError] = useState('')
   const [adding, setAdding] = useState(false)
+  const [actionBusyId, setActionBusyId] = useState<number | null>(null)
   const [addOpen, setAddOpen] = useState(false)
   const [batchOpen, setBatchOpen] = useState(false)
   const [deleting, setDeleting] = useState<Job | null>(null)
@@ -137,9 +163,22 @@ export function JobsPanel({
   const [importing, setImporting] = useState(false)
   const [importError, setImportError] = useState('')
   const [importWarnings, setImportWarnings] = useState<string[]>([])
+  const [duplicate, setDuplicate] = useState<DuplicateMatch | null>(null)
 
-  const filter = (statusFilter ?? 'all') as JobStatus | 'all' | 'followup'
+  const filter = (statusFilter ?? 'all') as JobStatus | 'all' | 'followup' | 'next'
+  const [today, setToday] = useState(() => utcDateInputValue())
   const debouncedSearch = useDebounced(search, 150)
+
+  // Time-based queues must also expire while the tab stays open overnight.
+  useEffect(() => {
+    const refreshToday = () => setToday(utcDateInputValue())
+    const timer = window.setInterval(refreshToday, 60_000)
+    window.addEventListener('focus', refreshToday)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refreshToday)
+    }
+  }, [])
 
   // React blocks javascript: URLs in JSX hrefs (a security measure), so the
   // drag handle gets its URL attached natively after mount; clicking the
@@ -172,19 +211,26 @@ export function JobsPanel({
   useEffect(() => {
     if (!pendingImport) return
     const j = pendingImport
-    const host = hostnameOf(j.url || '')
+    const imported = describeJobImport(j.url || '')
     setForm({
       title: (j.title || '').slice(0, 200),
       company: (j.company || '').slice(0, 150),
-      source: (host.split('.')[0] || 'paste').slice(0, 80),
-      url: (j.url || '').slice(0, 500),
+      source: imported.source,
+      url: imported.url.slice(0, 500),
       description: (j.description || '').slice(0, 50000),
       notes: '',
-      status: 'interested',
+      status: imported.status,
     })
+    setImportError('')
+    setImportWarnings(imported.warnings)
     setAddOpen(true)
     onImportConsumed()
-    toast('Job details imported. Check them and save.', 'success')
+    toast(
+      imported.status === 'applied'
+        ? 'Application imported as Applied. Review and save.'
+        : 'Job details imported. Check them and save.',
+      'success'
+    )
     window.setTimeout(() => {
       document.getElementById('add-job-title')?.focus()
     }, 50)
@@ -238,21 +284,24 @@ export function JobsPanel({
         method: 'POST',
         body: JSON.stringify({ url }),
       })
+      const imported = describeJobImport(scraped.url || url, url)
       setForm({
         title: (scraped.title || '').slice(0, 200),
         company: (scraped.company || '').slice(0, 150),
-        source: (scraped.source || '').slice(0, 80),
-        url: (scraped.url || url).slice(0, 500),
+        source: (scraped.source || imported.source).slice(0, 80),
+        url: imported.url.slice(0, 500),
         description: (scraped.description || '').slice(0, 50000),
         notes: '',
-        status: 'interested',
+        status: imported.status,
       })
-      setImportWarnings(scraped.warnings ?? [])
+      setImportWarnings([...(scraped.warnings ?? []), ...imported.warnings])
       setAddOpen(true)
       toast(
-        scraped.title
-          ? `Imported “${scraped.title}”. Review and save.`
-          : 'Imported. Review the details and save.',
+        imported.status === 'applied'
+          ? `Imported “${scraped.title || 'application'}” as Applied. Review and save.`
+          : scraped.title
+            ? `Imported “${scraped.title}”. Review and save.`
+            : 'Imported. Review the details and save.',
         'success'
       )
     } catch (err) {
@@ -266,6 +315,10 @@ export function JobsPanel({
 
   async function addJob(e: FormEvent) {
     e.preventDefault()
+    await submitJob(false)
+  }
+
+  async function submitJob(allowDuplicate: boolean) {
     if (!form.title.trim()) {
       setFormError('A role title is required.')
       document.getElementById('add-job-title')?.focus()
@@ -274,12 +327,31 @@ export function JobsPanel({
     setAdding(true)
     setFormError('')
     try {
+      const url = normalizeUrl(form.url)
+      if (!allowDuplicate) {
+        const checked = await api<{ match: DuplicateMatch | null }>(
+          '/api/jobs/import/check-duplicate',
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              title: form.title.trim(),
+              company: form.company.trim(),
+              url,
+            }),
+          }
+        )
+        if (checked.match) {
+          setDuplicate(checked.match)
+          return
+        }
+      }
       const created = await api<Job>('/api/jobs', {
         method: 'POST',
-        body: JSON.stringify({ ...form, url: normalizeUrl(form.url) }),
+        body: JSON.stringify({ ...form, url }),
       })
       setJobs((js) => [created, ...(js ?? [])])
       setForm(emptyForm)
+      setDuplicate(null)
       setAddOpen(false)
       toast(`Saved “${jobHeading(created.title, created.company)}”.`, 'success')
       onQueryChange({ status: 'all', job: undefined })
@@ -288,6 +360,19 @@ export function JobsPanel({
     } finally {
       setAdding(false)
     }
+  }
+
+  function openExistingDuplicate() {
+    const match = duplicate
+    if (!match) return
+    const existing = jobs?.find((job) => job.id === match.id)
+    setDuplicate(null)
+    setAddOpen(false)
+    if (existing) {
+      setEditing(existing)
+      return
+    }
+    onQueryChange({ status: 'all', job: match.id })
   }
 
   async function patch(id: number, data: Partial<Job>): Promise<Job | null> {
@@ -301,6 +386,17 @@ export function JobsPanel({
     } catch (e) {
       toast(errorMessage(e), 'error')
       return null
+    }
+  }
+
+  async function runJobAction(id: number, data: Partial<Job>, message: string) {
+    if (actionBusyId !== null) return
+    setActionBusyId(id)
+    try {
+      const updated = await patch(id, data)
+      if (updated) toast(message, 'success')
+    } finally {
+      setActionBusyId(null)
     }
   }
 
@@ -372,23 +468,50 @@ export function JobsPanel({
     for (const s of STATUSES) base[s] = 0
     for (const j of jobs ?? []) {
       base[j.status] = (base[j.status] ?? 0) + 1
-      if (j.follow_up_due) base.followup += 1
+      if (isFollowUpDue(j, today)) base.followup += 1
     }
     return base
-  }, [jobs])
+  }, [jobs, today])
+
+  const nextCounts = useMemo(() => {
+    const base: Record<NextActionKind | 'next' | 'snoozed', number> = {
+      next: 0,
+      followup: 0,
+      interview: 0,
+      incomplete: 0,
+      snoozed: 0,
+    }
+    for (const j of jobs ?? []) {
+      if (isSnoozed(j, today)) base.snoozed += 1
+      const action = nextActionKind(j, today)
+      if (action) {
+        base.next += 1
+        base[action] += 1
+      }
+    }
+    return base
+  }, [jobs, today])
 
   const shown = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase()
     return (jobs ?? []).filter((j) => {
-      if (filter === 'followup' && !j.follow_up_due) return false
-      if (filter !== 'all' && filter !== 'followup' && j.status !== filter) return false
+      if (filter === 'next' && !nextActionKind(j, today)) return false
+      if (filter === 'followup' && !isFollowUpDue(j, today)) return false
+      if (
+        filter !== 'all' &&
+        filter !== 'followup' &&
+        filter !== 'next' &&
+        j.status !== filter
+      ) {
+        return false
+      }
       if (!q) return true
       return [j.title, j.company, j.source, j.notes, j.cover_letter, j.description]
         .join(' ')
         .toLowerCase()
         .includes(q)
     })
-  }, [jobs, filter, debouncedSearch])
+  }, [jobs, filter, debouncedSearch, today])
 
   const activeCount = counts.applied + counts.interview + counts.offer
   const isEmpty = jobs !== null && jobs.length === 0
@@ -397,9 +520,13 @@ export function JobsPanel({
     <div className="page">
       <div className="page-head">
         <div>
-          <span className="eyebrow">Pipeline</span>
-          <h1>Applications</h1>
-          <p>Every job you are tracking, with the resume version you sent.</p>
+          <span className="eyebrow">{filter === 'next' ? 'Today' : 'Pipeline'}</span>
+          <h1>{filter === 'next' ? 'Next actions' : 'Applications'}</h1>
+          <p>
+            {filter === 'next'
+              ? 'Follow-ups due, interview-stage cards, and details to complete.'
+              : 'Every job you are tracking, with the resume version you sent.'}
+          </p>
         </div>
         <div className="cluster">
           <Button
@@ -425,7 +552,38 @@ export function JobsPanel({
         </div>
       </div>
 
-      {!isEmpty && (
+      {filter === 'next' && (
+        <section className="next-actions-summary" aria-label="Next action totals">
+          <div className="stat-row">
+            <div className="stat">
+              <div className="stat-value">{nextCounts.followup}</div>
+              <div className="stat-label">Follow-ups due</div>
+            </div>
+            <div className="stat">
+              <div className="stat-value">{nextCounts.interview}</div>
+              <div className="stat-label">Interview stage</div>
+            </div>
+            <div className="stat">
+              <div className="stat-value">{nextCounts.incomplete}</div>
+              <div className="stat-label">Complete card</div>
+            </div>
+            <div className="stat">
+              <div className="stat-value">{nextCounts.snoozed}</div>
+              <div className="stat-label">Snoozed</div>
+            </div>
+          </div>
+          <p className="next-actions-note">
+            {nextCounts.next === 0
+              ? 'No actions waiting.'
+              : `${nextCounts.next} ${nextCounts.next === 1 ? 'action' : 'actions'} waiting.`}
+            {nextCounts.snoozed > 0
+              ? ` ${nextCounts.snoozed} snoozed; open All to unsnooze.`
+              : ''}
+          </p>
+        </section>
+      )}
+
+      {filter !== 'next' && !isEmpty && (
         <div className="stat-row">
           <div className="stat">
             <div className="stat-value">{counts.all}</div>
@@ -727,31 +885,49 @@ export function JobsPanel({
 
           {shown.length === 0 ? (
             <EmptyState
-              icon="search"
-              title="No matching applications"
+              icon={filter === 'next' && !debouncedSearch.trim() ? 'briefcase' : 'search'}
+              title={
+                filter === 'next' && !debouncedSearch.trim()
+                  ? 'You’re all caught up'
+                  : 'No matching applications'
+              }
               action={
                 <Button
                   onClick={() => {
-                    onQueryChange({ status: undefined, q: undefined })
+                    if (filter === 'next' && debouncedSearch.trim()) {
+                      onQueryChange({ q: undefined })
+                    } else {
+                      onQueryChange({ status: undefined, q: undefined })
+                    }
                   }}
                 >
-                  Clear filters
+                  {filter === 'next'
+                    ? debouncedSearch.trim()
+                      ? 'Clear search'
+                      : 'View all applications'
+                    : 'Clear filters'}
                 </Button>
               }
             >
-              Nothing matches this search and filter combination.
+              {filter === 'next' && !debouncedSearch.trim()
+                ? 'No follow-ups, interview-stage cards, or incomplete cards are waiting.'
+                : 'Nothing matches this search and filter combination.'}
             </EmptyState>
           ) : (
             <div className="job-list">
               {shown.map((j) => {
                 const tailoring = tailorJobId === j.id
                 const result = tailorResultJob === j.id ? tailorResult : null
+                const action = nextActionKind(j, today)
+                const snoozed = isSnoozed(j, today)
+                const followUpDue = isFollowUpDue(j, today)
                 return (
                   <article
                     key={j.id}
                     id={`job-${j.id}`}
-                    className={`job-card status-${j.status}`}
+                    className={`job-card status-${j.status}${snoozed ? ' is-snoozed' : ''}`}
                     aria-labelledby={`job-${j.id}-title`}
+                    aria-busy={actionBusyId === j.id}
                   >
                     <div className="job-head">
                       <div className="job-heading">
@@ -767,7 +943,20 @@ export function JobsPanel({
                           )}
                           {j.source && <span className="muted">via {j.source}</span>}
                           <StatusPill status={j.status} />
-                          {j.follow_up_due && (
+                          {snoozed && (
+                            <span className="pill pill-snoozed">
+                              Snoozed until {formatDateOnly(j.snoozed_until ?? '')}
+                            </span>
+                          )}
+                          {!snoozed && filter === 'next' && action && (
+                            <span className="pill pill-next-action">
+                              {NEXT_ACTION_LABELS[action]}
+                              {action === 'followup' && j.days_since_contact !== null
+                                ? ` · ${j.days_since_contact}d`
+                                : ''}
+                            </span>
+                          )}
+                          {!snoozed && filter !== 'next' && followUpDue && (
                             <span className="pill pill-followup" title="No recruiter contact in 7+ days">
                               Follow up · {j.days_since_contact}d
                             </span>
@@ -795,6 +984,53 @@ export function JobsPanel({
                             </option>
                           ))}
                         </select>
+                        {followUpDue && (
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            disabled={actionBusyId !== null}
+                            onClick={() =>
+                              void runJobAction(
+                                j.id,
+                                { last_contact_at: new Date().toISOString() },
+                                'Contact logged today.'
+                              )
+                            }
+                          >
+                            Log contact today
+                          </Button>
+                        )}
+                        {(snoozed || filter === 'next' || followUpDue) &&
+                          (snoozed ? (
+                            <Button
+                              size="sm"
+                              disabled={actionBusyId !== null}
+                              onClick={() =>
+                                void runJobAction(
+                                  j.id,
+                                  { snoozed_until: null },
+                                  'Snooze cleared.'
+                                )
+                              }
+                            >
+                              Unsnooze
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              disabled={actionBusyId !== null}
+                              onClick={() => {
+                                const until = snoozeDateFromNow(7)
+                                void runJobAction(
+                                  j.id,
+                                  { snoozed_until: until },
+                                  `Snoozed until ${formatDateOnly(until)}.`
+                                )
+                              }}
+                            >
+                              Snooze 7 days
+                            </Button>
+                          ))}
                         <Button
                           size="sm"
                           variant={tailoring ? 'primary' : 'default'}
@@ -1037,6 +1273,41 @@ export function JobsPanel({
       )}
 
       <ConfirmDialog
+        open={duplicate !== null}
+        title={duplicate?.kind === 'possible' ? 'Possible duplicate' : 'Already tracked'}
+        confirmLabel="Open existing"
+        secondaryLabel="Save anyway"
+        secondaryBusy={adding}
+        tone="primary"
+        onSecondary={() => void submitJob(true)}
+        onCancel={() => {
+          setDuplicate(null)
+          setFormError('')
+        }}
+        onConfirm={openExistingDuplicate}
+      >
+        {duplicate && (
+          <>
+            <p>
+              <strong>{jobHeading(duplicate.title, duplicate.company)}</strong>
+            </p>
+            <p>
+              {duplicate.kind === 'url'
+                ? 'The same normalized job link is already in your tracker.'
+                : duplicate.kind === 'identity'
+                  ? 'The same title and company is already tracked, and one entry has no link.'
+                  : 'The same title and company is tracked at a different link. This may be a separate vacancy.'}
+            </p>
+            <p>
+              Open the existing application instead of creating another card, or choose Save
+              anyway only for an intentionally separate application.
+            </p>
+          </>
+        )}
+        {formError && <Alert tone="error">{formError}</Alert>}
+      </ConfirmDialog>
+
+      <ConfirmDialog
         open={deleting !== null}
         title="Delete this application?"
         confirmLabel="Delete"
@@ -1083,6 +1354,7 @@ function EditJobDialog({
     url: '',
     cover_letter: '',
     last_contact: '',
+    snoozed_until: '',
   })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -1096,6 +1368,7 @@ function EditJobDialog({
         url: job.url,
         cover_letter: job.cover_letter ?? '',
         last_contact: (job.last_contact_at ?? '').slice(0, 10),
+        snoozed_until: job.snoozed_until ?? '',
       })
       setError('')
     }
@@ -1108,14 +1381,14 @@ function EditJobDialog({
     }
     setBusy(true)
     try {
-      const { last_contact, ...rest } = draft
-      void last_contact
+      const { last_contact, snoozed_until, ...rest } = draft
       await onSave({
         ...rest,
         url: normalizeUrl(draft.url),
-        last_contact_at: draft.last_contact
-          ? new Date(`${draft.last_contact}T12:00:00Z`).toISOString()
+        last_contact_at: last_contact
+          ? new Date(`${last_contact}T12:00:00Z`).toISOString()
           : null,
+        snoozed_until: snoozed_until || null,
       })
     } finally {
       setBusy(false)
@@ -1211,6 +1484,19 @@ function EditJobDialog({
           </Button>
         </div>
       </div>
+      <Field
+        label="Snooze Next Actions until"
+        hint="Hidden before this UTC date and eligible again on it. Leave blank to clear the snooze."
+      >
+        {(p) => (
+          <input
+            {...p}
+            type="date"
+            value={draft.snoozed_until}
+            onChange={(e) => setDraft({ ...draft, snoozed_until: e.target.value })}
+          />
+        )}
+      </Field>
     </ConfirmDialog>
   )
 }

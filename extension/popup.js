@@ -127,7 +127,7 @@ saveBtn.addEventListener('click', async () => {
       })
       if (ack && ack.result) {
         clearInterval(timer)
-        setStatus(`Saved — check the “Add job post” form in the TrackAJob tab.`, 'ok')
+        setStatus(`Ready — review and save in the TrackAJob tab.`, 'ok')
         saveBtn.disabled = false
         return
       }

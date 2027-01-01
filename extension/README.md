@@ -25,6 +25,11 @@ in the popup — the popup remembers it.
    the app acks (same handoff the bookmarklet uses).
 3. The app navigates to **Applications** with the add-form prefilled — you
    review and save, so a bad scrape never lands in the tracker silently.
+   Indeed links with an explicit `post_apply` marker also prefill **Applied**
+   and the **Indeed** source. Their `from`/`tk` visit-tracking parameters are
+   removed while the `jk` vacancy identifier is preserved. The form explains
+   that the application date is the day you save. Before saving, the app checks
+   for an existing card and offers **Open existing** or **Save anyway**.
 
 ## Privacy
 

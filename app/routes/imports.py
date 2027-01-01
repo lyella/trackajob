@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from app import application_imports, scraper
@@ -18,6 +18,20 @@ router = APIRouter(prefix="/api", tags=["import"])
 
 class ScrapeRequest(BaseModel):
     url: str = Field(min_length=1, max_length=2000)
+
+
+class DuplicateCheckRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    company: str = Field(default="", max_length=150)
+    url: str = Field(default="", max_length=500)
+
+    @field_validator("title")
+    @classmethod
+    def title_must_not_be_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("A role title is required.")
+        return value
 
 
 @router.post("/jobs/scrape")
@@ -39,6 +53,20 @@ def scrape_job(
             detail={"reason": exc.reason, "message": exc.message},
         )
     return job.as_dict()
+
+
+@router.post("/jobs/import/check-duplicate")
+def check_duplicate_job(
+    payload: DuplicateCheckRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Find a possible existing card without creating or changing anything."""
+    return {
+        "match": application_imports.find_duplicate_job(
+            db, user, payload.title, payload.company, payload.url
+        )
+    }
 
 
 @router.post("/jobs/import/preview")

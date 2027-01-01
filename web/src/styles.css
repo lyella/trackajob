@@ -787,6 +787,16 @@ textarea::placeholder {
   margin-top: 0.3rem;
 }
 
+.next-actions-summary .stat-row {
+  margin-bottom: 0.55rem;
+}
+
+.next-actions-note {
+  color: var(--ink-3);
+  font-size: 0.82rem;
+  margin-bottom: 1.4rem;
+}
+
 /* ---------------- Status pills: rubber stamps ---------------- */
 
 .pill {
@@ -817,6 +827,12 @@ textarea::placeholder {
 .pill-followup {
   color: var(--amber);
   background: var(--amber-soft);
+}
+
+.pill-snoozed,
+.pill-next-action {
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 
 /* ---------------- Toolbar ---------------- */
@@ -1393,6 +1409,10 @@ textarea::placeholder {
 .job-card.status-offer::before { background: var(--st-offer); }
 .job-card.status-rejected::before { background: var(--st-rejected); }
 .job-card.status-closed::before { background: var(--st-closed); }
+
+.job-card.is-snoozed {
+  border-style: dashed;
+}
 
 .job-head {
   display: flex;

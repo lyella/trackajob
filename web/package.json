@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "test": "node --test tests/jobImport.test.cjs tests/nextActions.test.cjs tests/router.test.cjs",
     "preview": "vite preview"
   },
   "dependencies": {

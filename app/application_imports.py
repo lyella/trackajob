@@ -130,6 +130,19 @@ _PIPE_FIELDS = ("title", "company", "url", "applied_on", "source", "description"
 # Keep generic keys such as ``ref``: on some career sites they identify the
 # vacancy rather than track the visit. Only remove unambiguous tracking keys.
 _TRACKING_KEYS = {"trk", "trkinfo", "trackingid", "lipi", "licu", "epsp"}
+# Indeed uses these for visit attribution. Its ``jk`` parameter identifies the
+# vacancy and must remain, as must generic keys such as ``ref`` on every host.
+_INDEED_TRACKING_KEYS = {"from", "tk"}
+
+
+def _is_indeed_host(host: str) -> bool:
+    host = host.lower().rstrip(".")
+    return (
+        host == "indeed.com"
+        or host.endswith(".indeed.com")
+        or host == "indeed.com.ph"
+        or host.endswith(".indeed.com.ph")
+    )
 
 
 def _single_line(value: str) -> str:
@@ -211,10 +224,13 @@ def _url_key(url: str) -> str:
         parsed = urlparse(_normalize_url(url))
     except ValueError:
         return url.strip()
+    tracking_keys = _TRACKING_KEYS | (
+        _INDEED_TRACKING_KEYS if _is_indeed_host(parsed.hostname or "") else set()
+    )
     query = [
         (key, value)
         for key, value in parse_qsl(parsed.query, keep_blank_values=True)
-        if not key.casefold().startswith("utm_") and key.casefold() not in _TRACKING_KEYS
+        if not key.casefold().startswith("utm_") and key.casefold() not in tracking_keys
     ]
     path = parsed.path.rstrip("/") or "/"
     # Job postings do not change identity merely because a visitor used http
@@ -237,14 +253,53 @@ def _infer_source(url: str) -> str:
     host = (urlparse(url).hostname or "").lower() if url else ""
     if host == "linkedin.com" or host.endswith(".linkedin.com"):
         return "LinkedIn"
-    if (
-        host == "indeed.com"
-        or host.endswith(".indeed.com")
-        or host == "indeed.com.ph"
-        or host.endswith(".indeed.com.ph")
-    ):
+    if _is_indeed_host(host):
         return "Indeed"
     return ""
+
+
+def _parse_spreadsheet_datetime(value: str) -> str | None:
+    """Parse numeric spreadsheet date-times without guessing day/month order.
+
+    Two-digit years follow Excel's default 2029 pivot: 00-29 means 2000-2029
+    and 30-99 means 1930-1999. The time is validated but the supplied calendar
+    day is preserved for the date-only application history.
+    """
+    match = re.fullmatch(
+        r"(\d{1,2})([/-])(\d{1,2})\2(\d{4}|\d{2})(?:\s*,\s*|\s+)"
+        r"(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)",
+        value,
+        flags=re.I,
+    )
+    if not match:
+        return None
+    first, _, second, year_text, hour, minute, seconds, period = match.groups()
+    a, b = int(first), int(second)
+    if a > 12 and b <= 12:
+        day, month = a, b
+    elif b > 12 and a <= 12:
+        month, day = a, b
+    else:
+        raise ValueError(
+            f"Date '{value}' is ambiguous. Use YYYY-MM-DD or spell out the month."
+        )
+
+    time_value = f"{hour}:{minute}{f':{seconds}' if seconds else ''} {period.upper()}"
+    time_format = "%I:%M:%S %p" if seconds else "%I:%M %p"
+    try:
+        datetime.strptime(time_value, time_format)
+    except ValueError as exc:
+        raise ValueError(
+            f"Date '{value}' has an invalid time. Use h:mm AM/PM."
+        ) from exc
+
+    year = int(year_text)
+    if len(year_text) == 2:
+        year += 2000 if year <= 29 else 1900
+    try:
+        return date(year, month, day).isoformat()
+    except ValueError as exc:
+        raise ValueError(f"Date '{value}' is not valid.") from exc
 
 
 def _parse_applied_on(raw: str) -> str:
@@ -276,6 +331,10 @@ def _parse_applied_on(raw: str) -> str:
         except ValueError:
             continue
 
+    spreadsheet_datetime = _parse_spreadsheet_datetime(value)
+    if spreadsheet_datetime is not None:
+        return spreadsheet_datetime
+
     numeric = re.fullmatch(r"(\d{1,2})([/-])(\d{1,2})\2(\d{4})", value)
     if numeric:
         first, _, second, year = numeric.groups()
@@ -292,6 +351,20 @@ def _parse_applied_on(raw: str) -> str:
             return date(int(year), month, day).isoformat()
         except ValueError as exc:
             raise ValueError(f"Date '{value}' is not valid.") from exc
+    short_year = re.fullmatch(
+        r"(\d{1,2})([/-])(\d{1,2})\2(\d{2})(?:\s*,?\s+.*)?", value
+    )
+    if short_year:
+        first, _, second, _ = short_year.groups()
+        if int(first) <= 12 and int(second) <= 12:
+            raise ValueError(
+                f"Date '{value}' is ambiguous and uses a two-digit year. "
+                "Use YYYY-MM-DD with a four-digit year or spell out the month."
+            )
+        raise ValueError(
+            f"Date '{value}' uses a two-digit year. "
+            "Use YYYY-MM-DD with a four-digit year."
+        )
     raise ValueError(f"Date '{value}' is not recognized. Use YYYY-MM-DD.")
 
 
@@ -534,6 +607,58 @@ def _existing_jobs(db: Session, user: User) -> list[tuple[int, str, str, str]]:
         )
     ).all()
     return [tuple(row) for row in rows]
+
+
+def find_duplicate_job(
+    db: Session, user: User, title: str, company: str, url: str
+) -> dict | None:
+    """Return the strongest matching job for a single-capture duplicate guard.
+
+    This is read-only and uses the same identity rules as batch imports. Exact
+    normalized URLs rank above title/company matches; different URLs with the
+    same title and company remain only a ``possible`` match. The caller still
+    decides whether to open the existing job or create an intentional duplicate.
+    """
+    candidate_url = _url_key(url) if url and url.strip() else ""
+    candidate_identity = _identity_key(title, company) if title and title.strip() else ""
+    rows = db.execute(
+        select(
+            JobPost.id,
+            JobPost.url,
+            JobPost.title,
+            JobPost.company,
+            JobPost.status,
+        )
+        .where(JobPost.user_id == user.id)
+        .order_by(JobPost.updated_at.desc())
+    ).all()
+
+    best_rank = 0
+    best: dict | None = None
+    for job_id, job_url, job_title, job_company, status in rows:
+        other_url = _url_key(job_url or "")
+        rank = 0
+        kind = ""
+        if candidate_url and other_url == candidate_url:
+            rank, kind = 3, "url"
+        elif candidate_identity and candidate_identity == _identity_key(
+            job_title, job_company
+        ):
+            if not candidate_url or not other_url:
+                rank, kind = 2, "identity"
+            else:
+                rank, kind = 1, "possible"
+        if rank > best_rank:
+            best_rank = rank
+            best = {
+                "id": job_id,
+                "title": job_title,
+                "company": job_company,
+                "status": status,
+                "url": job_url or "",
+                "kind": kind,
+            }
+    return best
 
 
 def payload_hash(text: str, default_source: str) -> str:

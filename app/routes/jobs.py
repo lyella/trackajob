@@ -67,6 +67,7 @@ def _job_out(db: Session, job: JobPost) -> JobOut:
         sent_resume=sent_resume,
         cover_letter=job.cover_letter or "",
         last_contact_at=job.last_contact_at.isoformat() if job.last_contact_at else None,
+        snoozed_until=job.snoozed_until.isoformat() if job.snoozed_until else None,
         follow_up_due=due,
         days_since_contact=days,
         applied_on=_applied_on(history),
@@ -146,6 +147,10 @@ def update_job(
         job.cover_letter = data["cover_letter"]
     if "last_contact_at" in data:
         job.last_contact_at = _parse_iso(data["last_contact_at"]) if data["last_contact_at"] else None
+    if "snoozed_until" in data:
+        # Do not append status history here: history is the fallback contact
+        # timestamp, so a snooze must not postpone follow-up beyond its date.
+        job.snoozed_until = data["snoozed_until"]
     if "resume_version_id" in data:
         version_id = data["resume_version_id"]
         if version_id is None:

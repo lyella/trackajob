@@ -93,6 +93,8 @@ def ensure_schema_upgrades():
                 )
             if existing and "last_contact_at" not in existing:
                 conn.execute(sa.text("ALTER TABLE jobs ADD COLUMN last_contact_at DATETIME"))
+            if existing and "snoozed_until" not in existing:
+                conn.execute(sa.text("ALTER TABLE jobs ADD COLUMN snoozed_until DATE"))
 
             users = {row[1] for row in conn.execute(sa.text("PRAGMA table_info(users)"))}
             if users and "email_verified" not in users:

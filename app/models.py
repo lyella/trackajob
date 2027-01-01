@@ -1,7 +1,7 @@
 import secrets
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -172,6 +172,9 @@ class JobPost(Base):
     # Last time the user heard from / contacted the recruiter. Drives the
     # follow-up nudge: active applications with no contact for 7+ days.
     last_contact_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Date-only snooze for Next Actions and follow-up nudges. The card becomes
+    # eligible again on this date; null means no snooze.
+    snoozed_until: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
 
