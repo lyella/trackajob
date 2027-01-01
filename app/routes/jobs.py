@@ -28,6 +28,21 @@ def _parse_iso(value: str) -> datetime:
     return parsed
 
 
+def _applied_on(history: list[JobStatusEntry]) -> str | None:
+    """Return the first applied calendar date without timezone day shifts."""
+    for entry in history:
+        if entry.status != "applied":
+            continue
+        try:
+            value = datetime.fromisoformat(entry.at.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if value.tzinfo is not None:
+            value = value.astimezone(timezone.utc).replace(tzinfo=None)
+        return value.date().isoformat()
+    return None
+
+
 def _job_out(db: Session, job: JobPost) -> JobOut:
     sent_resume = None
     if job.resume_version_id:
@@ -36,6 +51,7 @@ def _job_out(db: Session, job: JobPost) -> JobOut:
             resume = db.get(Resume, version.resume_id)
             if resume is not None:
                 sent_resume = f"{resume.name} v{version.version}"
+    history = [JobStatusEntry(**e) for e in json.loads(job.status_history)]
     due, days = follow_up_status(job)
     return JobOut(
         id=job.id,
@@ -46,13 +62,15 @@ def _job_out(db: Session, job: JobPost) -> JobOut:
         description=job.description,
         status=job.status,
         notes=job.notes,
-        status_history=[JobStatusEntry(**e) for e in json.loads(job.status_history)],
+        status_history=history,
         resume_version_id=job.resume_version_id,
         sent_resume=sent_resume,
         cover_letter=job.cover_letter or "",
         last_contact_at=job.last_contact_at.isoformat() if job.last_contact_at else None,
+        snoozed_until=job.snoozed_until.isoformat() if job.snoozed_until else None,
         follow_up_due=due,
         days_since_contact=days,
+        applied_on=_applied_on(history),
         created_at=job.created_at.isoformat(),
         updated_at=job.updated_at.isoformat(),
     )
@@ -129,6 +147,10 @@ def update_job(
         job.cover_letter = data["cover_letter"]
     if "last_contact_at" in data:
         job.last_contact_at = _parse_iso(data["last_contact_at"]) if data["last_contact_at"] else None
+    if "snoozed_until" in data:
+        # Do not append status history here: history is the fallback contact
+        # timestamp, so a snooze must not postpone follow-up beyond its date.
+        job.snoozed_until = data["snoozed_until"]
     if "resume_version_id" in data:
         version_id = data["resume_version_id"]
         if version_id is None:

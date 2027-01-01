@@ -1,0 +1,23 @@
+1
+00:00:00,000 --> 00:00:09,673
+Want to add past applications without typing every row? Here is the TrackAJob Import history flow, from export to Applied.
+
+2
+00:00:10,323 --> 00:00:20,796
+Open Applications, then choose Import history. TrackAJob does not log in to LinkedIn or Indeed, and nothing saves before you confirm.
+
+3
+00:00:21,446 --> 00:00:35,298
+For LinkedIn, request Job applications in your account data export, then upload the CSV. For Indeed, paste your own list as title, company, link, date, and source.
+
+4
+00:00:35,948 --> 00:00:46,931
+Choose Preview import. Review every row. Duplicates and invalid entries are flagged, and ambiguous dates are rejected instead of guessed.
+
+5
+00:00:47,581 --> 00:00:58,924
+Select only the applications you want, then choose Import. Selected rows are saved as Applied. Existing applications are not changed.
+
+6
+00:00:59,574 --> 00:01:11,227
+That is it. If any rows are skipped, your original text stays available. Fix the data, preview again, and your pipeline is up to date.

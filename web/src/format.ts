@@ -3,6 +3,10 @@
 
 const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
 const dateFmt = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
+const dateOnlyFmt = new Intl.DateTimeFormat(undefined, {
+  dateStyle: 'medium',
+  timeZone: 'UTC',
+})
 const dateTimeFmt = new Intl.DateTimeFormat(undefined, {
   dateStyle: 'medium',
   timeStyle: 'short',
@@ -13,6 +17,7 @@ const dateTimeFmt = new Intl.DateTimeFormat(undefined, {
  * saved a second ago, so normalise before parsing. */
 export function parseApiDate(iso: string): Date {
   if (!iso) return new Date(NaN)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return new Date(`${iso}T00:00:00Z`)
   const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/.test(iso)
   return new Date(hasZone ? iso : `${iso}Z`)
 }
@@ -41,6 +46,13 @@ export function relativeTime(iso: string): string {
 export function formatDate(iso: string): string {
   const d = parseApiDate(iso)
   return Number.isNaN(d.getTime()) ? '' : dateFmt.format(d)
+}
+
+/** Format a YYYY-MM-DD calendar date without moving it to the previous day. */
+export function formatDateOnly(isoDate: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return ''
+  const date = new Date(`${isoDate}T00:00:00Z`)
+  return Number.isNaN(date.getTime()) ? '' : dateOnlyFmt.format(date)
 }
 
 export function formatDateTime(iso: string): string {

@@ -1,5 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
-  <rect x="2" y="2" width="44" height="44" rx="10" fill="#1f4fd8"/>
+  <!-- TrackAJob brand mark: the knot on a flat lilac rounded square.
+       Mirrors .brand-mark in web/src/styles.css and the knot path in web/src/ui.tsx. -->
+  <rect x="2" y="2" width="44" height="44" rx="10" fill="#9E5ECE"/>
   <g transform="scale(2)" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round">
     <path d="M7 12c0-2 1.6-3.6 3.6-3.6 2.9 0 4.9 7.2 7.8 7.2 2 0 3.6-1.6 3.6-3.6s-1.6-3.6-3.6-3.6c-2.9 0-4.9 7.2-7.8 7.2C8.6 15.6 7 14 7 12z"/>
   </g>

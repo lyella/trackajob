@@ -287,7 +287,13 @@ function Shell({
   }
 
   const activeTab =
-    route.name === 'applications' ? 'applications' : route.name === 'stats' ? 'stats' : 'resumes'
+    route.name === 'applications'
+      ? route.status === 'next'
+        ? 'next'
+        : 'applications'
+      : route.name === 'stats'
+        ? 'stats'
+        : 'resumes'
 
   // On narrow screens the nav scrolls horizontally. Keep the active tab in
   // view so the current section is never half-hidden.
@@ -341,6 +347,18 @@ function Shell({
           >
             <Icon name="briefcase" />
             Applications
+          </a>
+          <a
+            className="nav-link"
+            href="#/next"
+            aria-current={activeTab === 'next' ? 'page' : undefined}
+            onClick={(e) => {
+              e.preventDefault()
+              navigate({ name: 'applications', status: 'next' })
+            }}
+          >
+            <Icon name="clock" />
+            Next actions
           </a>
           <a
             className="nav-link"

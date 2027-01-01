@@ -19,11 +19,11 @@ export function parseHash(hash: string): Route {
   const segments = pathPart.split('/').filter(Boolean)
   const params = new URLSearchParams(queryPart ?? '')
 
-  if (segments[0] === 'applications') {
+  if (segments[0] === 'applications' || segments[0] === 'next') {
     const job = Number(params.get('job'))
     return {
       name: 'applications',
-      status: params.get('status') ?? undefined,
+      status: segments[0] === 'next' ? 'next' : (params.get('status') ?? undefined),
       q: params.get('q') ?? undefined,
       job: Number.isFinite(job) && job > 0 ? job : undefined,
     }
@@ -53,11 +53,14 @@ export function routeToHash(route: Route): string {
       return `#/verify-email?token=${encodeURIComponent(route.token)}`
     case 'applications': {
       const p = new URLSearchParams()
-      if (route.status && route.status !== 'all') p.set('status', route.status)
+      const base = route.status === 'next' ? '#/next' : '#/applications'
+      if (route.status && route.status !== 'all' && route.status !== 'next') {
+        p.set('status', route.status)
+      }
       if (route.q) p.set('q', route.q)
       if (route.job) p.set('job', String(route.job))
       const qs = p.toString()
-      return `#/applications${qs ? `?${qs}` : ''}`
+      return `${base}${qs ? `?${qs}` : ''}`
     }
     case 'login':
       return '#/login'

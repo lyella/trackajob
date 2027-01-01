@@ -63,6 +63,19 @@ def follow_up_status(job: JobPost) -> tuple[bool, int | None]:
     return (days is not None and days >= FOLLOW_UP_DAYS), days
 
 
+def is_snoozed(job: JobPost) -> bool:
+    """Whether a date-only snooze is still active in UTC.
+
+    The card becomes eligible again on ``snoozed_until`` itself. The raw
+    follow-up calculation stays independent so snoozing never rewrites the
+    contact recency that determines what happens when the snooze expires.
+    """
+    snoozed_until = getattr(job, "snoozed_until", None)
+    return bool(
+        snoozed_until and snoozed_until > datetime.now(timezone.utc).date()
+    )
+
+
 def _parse(iso: str) -> datetime | None:
     if not iso:
         return None
@@ -150,7 +163,9 @@ def compute_stats(db: Session, user: User) -> dict:
     months.reverse()
 
     active = sum(by_status[s] for s in ACTIVE_STATUSES)
-    followups_due = sum(1 for job in jobs if follow_up_status(job)[0])
+    followups_due = sum(
+        1 for job in jobs if follow_up_status(job)[0] and not is_snoozed(job)
+    )
 
     # Per resume version: which version of the resume actually gets responses.
     by_version: dict[int, dict] = {}

@@ -171,6 +171,9 @@ export function ConfirmDialog({
   children,
   confirmLabel,
   cancelLabel = 'Cancel',
+  secondaryLabel,
+  onSecondary,
+  secondaryBusy = false,
   tone = 'danger',
   busy = false,
   onConfirm,
@@ -181,12 +184,16 @@ export function ConfirmDialog({
   children?: ReactNode
   confirmLabel: string
   cancelLabel?: string
+  secondaryLabel?: string
+  onSecondary?: () => void
+  secondaryBusy?: boolean
   tone?: 'danger' | 'primary'
   busy?: boolean
   onConfirm: () => void
   onCancel: () => void
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const locked = busy || secondaryBusy
 
   useEffect(() => {
     const el = ref.current
@@ -203,23 +210,29 @@ export function ConfirmDialog({
       className="confirm"
       onCancel={(e) => {
         e.preventDefault()
-        if (!busy) onCancel()
+        if (!locked) onCancel()
       }}
       onClick={(e) => {
-        if (e.target === ref.current && !busy) onCancel()
+        if (e.target === ref.current && !locked) onCancel()
       }}
       aria-labelledby="confirm-title"
     >
       <h2 id="confirm-title">{title}</h2>
       <div className="stack">{children}</div>
       <div className="dialog-actions">
-        <Button onClick={onCancel} disabled={busy}>
+        <Button onClick={onCancel} disabled={locked}>
           {cancelLabel}
         </Button>
+        {secondaryLabel && onSecondary && (
+          <Button onClick={onSecondary} loading={secondaryBusy} disabled={busy}>
+            {secondaryLabel}
+          </Button>
+        )}
         <Button
           variant={tone === 'danger' ? 'danger-solid' : 'primary'}
           onClick={onConfirm}
           loading={busy}
+          disabled={secondaryBusy}
           autoFocus
         >
           {confirmLabel}
@@ -233,7 +246,7 @@ export function ConfirmDialog({
 
 /* Hand-set inline SVGs, stroke style: no emoji, no icon font. */
 
-export type IconName = 'briefcase' | 'doc' | 'search' | 'chart' | 'sun' | 'moon' | 'knot'
+export type IconName = 'briefcase' | 'doc' | 'search' | 'chart' | 'sun' | 'moon' | 'knot' | 'clock'
 
 const ICON_PATHS: Record<IconName, ReactNode> = {
   briefcase: (
@@ -277,6 +290,12 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
   knot: (
     <>
       <path d="M7 12c0-2 1.6-3.6 3.6-3.6 2.9 0 4.9 7.2 7.8 7.2 2 0 3.6-1.6 3.6-3.6s-1.6-3.6-3.6-3.6c-2.9 0-4.9 7.2-7.8 7.2C8.6 15.6 7 14 7 12z" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
     </>
   ),
 }
