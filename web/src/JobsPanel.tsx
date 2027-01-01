@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { api, errorMessage, ResumeContent, ResumeOut } from './types'
 import { DiffView } from './DiffView'
 import { BatchImportPanel } from './BatchImportPanel'
+import { ApplicationsRail } from './ApplicationsRail'
 import { bookmarkletUrl } from './bookmarklet'
 import { describeJobImport } from './jobImport'
 import {
@@ -535,7 +536,7 @@ export function JobsPanel({
   const isEmpty = jobs !== null && jobs.length === 0
 
   return (
-    <div className="page">
+    <div className="page applications-page">
       <div className="page-head">
         <div>
           <span className="eyebrow">{filter === 'next' ? 'Today' : 'Pipeline'}</span>
@@ -1318,6 +1319,15 @@ export function JobsPanel({
             </div>
           )}
         </>
+      )}
+
+      {jobs !== null && filter !== 'next' && (
+        <ApplicationsRail
+          nextCount={nextCounts.next}
+          followupCount={nextCounts.followup}
+          interviewCount={nextCounts.interview}
+          incompleteCount={nextCounts.incomplete}
+        />
       )}
 
       <ConfirmDialog
