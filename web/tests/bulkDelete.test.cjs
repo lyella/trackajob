@@ -38,6 +38,12 @@ test('visible selection preserves list order and excludes hidden IDs', () => {
   assert.deepEqual(pruneSelection(new Set([1, 99]), items), new Set([1]))
 })
 
+test('pruning keeps selection identity when no visible IDs changed', () => {
+  const selected = new Set([1, 3])
+  assert.strictEqual(pruneSelection(selected, items), selected)
+  assert.deepEqual(selected, new Set([1, 3]))
+})
+
 test('select all only affects visible items and clears hidden selections', () => {
   assert.deepEqual(toggleAllVisible(items, new Set([1, 2])), new Set([1, 2, 3]))
   assert.deepEqual(toggleAllVisible(items, new Set([1, 2, 3, 99])), new Set())

@@ -132,6 +132,16 @@ function lastTouched(job: Job): string {
   return job.updated_at
 }
 
+function JobDescription({ description }: { description: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <details className="job-desc" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>Job description</summary>
+      {open ? <pre>{description}</pre> : null}
+    </details>
+  )
+}
+
 export function JobsPanel({
   resumes,
   pendingImport,
@@ -554,9 +564,9 @@ export function JobsPanel({
     return base
   }, [jobs, today])
 
-  const shown = useMemo(() => {
+  const filtered = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase()
-    const filtered = (jobs ?? []).filter((j) => {
+    return (jobs ?? []).filter((j) => {
       if (filter === 'next' && !nextActionKind(j, today)) return false
       if (filter === 'followup' && !isFollowUpDue(j, today)) return false
       if (
@@ -573,12 +583,16 @@ export function JobsPanel({
         .toLowerCase()
         .includes(q)
     })
-    return sortJobs(filtered, sortField, sortDirection)
-  }, [jobs, filter, debouncedSearch, today, sortField, sortDirection])
+  }, [jobs, filter, debouncedSearch, today])
+
+  const shown = useMemo(
+    () => sortJobs(filtered, sortField, sortDirection),
+    [filtered, sortField, sortDirection]
+  )
 
   useEffect(() => {
-    setSelectedIds((current) => pruneSelection(current, shown))
-  }, [shown])
+    setSelectedIds((current) => pruneSelection(current, filtered))
+  }, [filtered])
 
   function toggleJob(id: number) {
     setSelectedIds((current) => pruneSelection(toggleId(current, id), shown))
@@ -1405,12 +1419,7 @@ export function JobsPanel({
                       }}
                     />
 
-                    {j.description && (
-                      <details className="job-desc">
-                        <summary>Job description</summary>
-                        <pre>{j.description}</pre>
-                      </details>
-                    )}
+                    {j.description ? <JobDescription description={j.description} /> : null}
 
                     {j.status_history.length > 1 && (
                       <ul className="status-history" aria-label="Status history">
