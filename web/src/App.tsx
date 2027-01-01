@@ -297,11 +297,11 @@ function Shell({
   }, [activeTab])
 
   return (
-    <>
+    <div className="app-shell">
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <header className="app-header">
+      <aside className="app-sidebar">
         <a
           className="brand"
           href="#/resumes"
@@ -326,6 +326,7 @@ function Shell({
               navigate({ name: 'resumes' })
             }}
           >
+            <Icon name="doc" />
             Resumes
             {resumes && resumes.length > 0 && <span className="nav-count">{resumes.length}</span>}
           </a>
@@ -338,6 +339,7 @@ function Shell({
               navigate({ name: 'applications' })
             }}
           >
+            <Icon name="briefcase" />
             Applications
           </a>
           <a
@@ -349,23 +351,26 @@ function Shell({
               navigate({ name: 'stats' })
             }}
           >
+            <Icon name="chart" />
             Statistics
           </a>
         </nav>
 
-        <div className="app-header-right">
+        <div className="app-sidebar-foot">
           <span className="user-chip" title={user.email}>
             <span className="user-email">{user.email}</span>
           </span>
-          <ThemeToggle />
-          <button type="button" className="btn btn-sm btn-ghost" onClick={() => setPasswordOpen(true)}>
-            Password
-          </button>
-          <button type="button" className="btn btn-sm btn-ghost" onClick={logout}>
-            Sign out
-          </button>
+          <div className="app-sidebar-actions">
+            <ThemeToggle />
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setPasswordOpen(true)}>
+              Password
+            </button>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={logout}>
+              Sign out
+            </button>
+          </div>
         </div>
-      </header>
+      </aside>
 
       <PasswordDialog
         open={passwordOpen}
@@ -377,40 +382,42 @@ function Shell({
         }}
       />
 
-      <main id="main">
-        {user.email_verified === false && (
-          <VerifyBanner onVerified={onUserChanged} />
-        )}
-        {route.name === 'resume' ? (
-          <ResumeEditor
-            resumeId={route.id}
-            onClose={() => {
-              void refreshResumes()
-              navigate({ name: 'resumes' })
-            }}
-            onChanged={() => void refreshResumes()}
-          />
-        ) : route.name === 'applications' ? (
-          <JobsPanel
-            resumes={resumes ?? []}
-            pendingImport={pendingImport}
-            onImportConsumed={() => setPendingImport(null)}
-            statusFilter={route.status}
-            search={route.q ?? ''}
-            focusJobId={route.job}
-            onQueryChange={setApplicationQuery}
-          />
-        ) : route.name === 'stats' ? (
-          <StatsScreen />
-        ) : (
-          <ResumesScreen
-            resumes={resumes}
-            onOpen={(id) => navigate({ name: 'resume', id })}
-            onChanged={refreshResumes}
-          />
-        )}
-      </main>
-    </>
+      <div className="app-main">
+        <main id="main">
+          {user.email_verified === false && (
+            <VerifyBanner onVerified={onUserChanged} />
+          )}
+          {route.name === 'resume' ? (
+            <ResumeEditor
+              resumeId={route.id}
+              onClose={() => {
+                void refreshResumes()
+                navigate({ name: 'resumes' })
+              }}
+              onChanged={() => void refreshResumes()}
+            />
+          ) : route.name === 'applications' ? (
+            <JobsPanel
+              resumes={resumes ?? []}
+              pendingImport={pendingImport}
+              onImportConsumed={() => setPendingImport(null)}
+              statusFilter={route.status}
+              search={route.q ?? ''}
+              focusJobId={route.job}
+              onQueryChange={setApplicationQuery}
+            />
+          ) : route.name === 'stats' ? (
+            <StatsScreen />
+          ) : (
+            <ResumesScreen
+              resumes={resumes}
+              onOpen={(id) => navigate({ name: 'resume', id })}
+              onChanged={refreshResumes}
+            />
+          )}
+        </main>
+      </div>
+    </div>
   )
 }
 
@@ -429,6 +436,17 @@ export default function App() {
   useEffect(() => {
     refreshUser()
   }, [refreshUser])
+
+  // The boot preloader (inline in index.html) stays up until the session check
+  // resolves, then fades out. index.html also carries a hard timeout fallback
+  // so a failed bundle can never leave it stuck on screen.
+  useEffect(() => {
+    if (!authChecked) return
+    const pre = document.getElementById('preloader')
+    if (!pre) return
+    pre.classList.add('done')
+    window.setTimeout(() => pre.remove(), 550)
+  }, [authChecked])
 
   // Token links work whether or not someone is signed in: a reset link may
   // be opened on a device where the session already expired. The `key` makes

@@ -397,7 +397,7 @@ export function JobsPanel({
           <p>Every job you are tracking, with the resume version you sent.</p>
         </div>
         <Button
-          variant="primary"
+          variant="accent"
           onClick={() => {
             // Open, never toggle: closing a half-filled form from the header
             // is a surprise. The panel has its own Close control.
@@ -645,7 +645,7 @@ export function JobsPanel({
           icon="briefcase"
           title="No applications yet"
           action={
-            <Button variant="primary" onClick={() => setAddOpen(true)}>
+            <Button variant="accent" onClick={() => setAddOpen(true)}>
               Add your first job post
             </Button>
           }

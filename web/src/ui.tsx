@@ -13,7 +13,7 @@ import {
 
 /* ---------------- Button ---------------- */
 
-type Variant = 'default' | 'primary' | 'danger' | 'danger-solid' | 'ghost'
+type Variant = 'default' | 'primary' | 'accent' | 'danger' | 'danger-solid' | 'ghost'
 
 export function Button({
   variant = 'default',
