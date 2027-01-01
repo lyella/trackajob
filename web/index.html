@@ -3,21 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#ecebe5" />
+    <meta name="theme-color" content="#EDEFEC" />
     <meta
       name="description"
       content="TrackAJob — track every job application and tailor an ATS-safe resume to each job post."
     />
-    <!-- favicon.ico is the fallback (16/32/48 inside); modern browsers pick
-         the SVG. apple-touch-icon is the full-bleed variant iOS masks itself. -->
+    <!-- Brand knot: SVG where supported, multi-size .ico fallback (16/32/48),
+         PNG for iOS home-screen. Files live in web/public and are copied to dist. -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400..700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap"
       rel="stylesheet"
     />
     <!--
@@ -33,16 +32,115 @@
           document.documentElement.dataset.theme = theme
           document.documentElement.style.colorScheme = theme
           var meta = document.querySelector('meta[name="theme-color"]')
-          if (meta) meta.setAttribute('content', theme === 'dark' ? '#131315' : '#ecebe5')
+          if (meta) meta.setAttribute('content', theme === 'dark' ? '#101110' : '#EDEFEC')
         } catch (e) {
           /* storage blocked: light is the default */
         }
       })()
     </script>
+    <!--
+      Preloader: painted from inline CSS so it appears before the JS bundle
+      has downloaded and parsed. App.tsx adds .done once the session check has
+      resolved; the fallback timer in the body never lets it get stuck.
+    -->
+    <style>
+      #preloader {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: grid;
+        place-items: center;
+        background: #edf0ec;
+        color: #050505;
+        transition: opacity 0.45s ease, visibility 0.45s ease;
+      }
+      [data-theme='dark'] #preloader {
+        background: #101110;
+        color: #edeeeb;
+      }
+      #preloader.done {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      .preloader-inner {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.9rem;
+      }
+      .preloader-mark {
+        display: grid;
+        place-items: center;
+        width: 54px;
+        height: 54px;
+        border-radius: 15px;
+        background: #9e5ece;
+        color: #fff;
+        animation: ta-pre-pulse 1.6s ease-in-out infinite;
+      }
+      .preloader-mark svg { width: 30px; height: 30px; display: block; }
+      .preloader-word {
+        font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+        font-size: 0.95rem;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+      .preloader-bar {
+        width: 148px;
+        height: 3px;
+        border-radius: 999px;
+        background: rgb(5 5 5 / 0.12);
+        overflow: hidden;
+      }
+      [data-theme='dark'] .preloader-bar { background: rgb(255 255 255 / 0.14); }
+      .preloader-bar-fill {
+        display: block;
+        width: 42%;
+        height: 100%;
+        border-radius: inherit;
+        background: #9e5ece;
+        animation: ta-pre-slide 1.15s ease-in-out infinite;
+      }
+      @keyframes ta-pre-slide {
+        0% { transform: translateX(-110%); }
+        100% { transform: translateX(250%); }
+      }
+      @keyframes ta-pre-pulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.07); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #preloader { transition: none; }
+        .preloader-mark, .preloader-bar-fill { animation: none; }
+        .preloader-bar-fill { width: 100%; transform: none; }
+      }
+    </style>
     <title>TrackAJob</title>
   </head>
   <body>
+    <div id="preloader" aria-hidden="true">
+      <div class="preloader-inner">
+        <span class="preloader-mark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+            <path d="M7 12c0-2 1.6-3.6 3.6-3.6 2.9 0 4.9 7.2 7.8 7.2 2 0 3.6-1.6 3.6-3.6s-1.6-3.6-3.6-3.6c-2.9 0-4.9 7.2-7.8 7.2C8.6 15.6 7 14 7 12z" />
+          </svg>
+        </span>
+        <span class="preloader-word">TrackAJob</span>
+        <span class="preloader-bar"><span class="preloader-bar-fill"></span></span>
+      </div>
+    </div>
     <div id="root"></div>
+    <script>
+      // Safety net: if the bundle never boots, do not leave the preloader stuck.
+      setTimeout(function () {
+        var p = document.getElementById('preloader')
+        if (p && !p.classList.contains('done')) {
+          p.classList.add('done')
+          setTimeout(function () { p.remove() }, 500)
+        }
+      }, 6000)
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

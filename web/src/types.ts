@@ -44,6 +44,7 @@ export function defaultStyle(): ResumeStyle {
 
 export type ResumeContent = {
   name: string
+  title?: string
   email?: string
   phone?: string
   location?: string
@@ -78,6 +79,7 @@ export type ResumeDetail = {
 
 export const emptyResume = (name: string): ResumeContent => ({
   name,
+  title: '',
   links: [],
   skills: [],
   experience: [],
@@ -97,6 +99,7 @@ export function parseResume(raw: string): ResumeContent {
   }
   return {
     name: parsed.name ?? '',
+    title: parsed.title ?? '',
     email: parsed.email ?? '',
     phone: parsed.phone ?? '',
     location: parsed.location ?? '',

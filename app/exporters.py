@@ -251,6 +251,8 @@ def _render_pdf(content: ResumeContent, style: ResumeStyle) -> FPDF:
                 line(text + sep, size)
 
     line(content.name or "Resume", style.name_size, "B", accent)
+    if content.title and content.title.strip():
+        line(content.title.strip(), style.base_size + 1)
     contact_items = [
         ("FA-S", SOLID_GLYPHS["mail"], content.email or ""),
         ("FA-S", SOLID_GLYPHS["phone"], content.phone or ""),
@@ -405,6 +407,11 @@ def docx_bytes(content: ResumeContent) -> bytes:
         st.font.color.rgb = color
 
     doc.add_heading(content.name or "Resume", level=0)
+    if content.title and content.title.strip():
+        # Same size as the PDF: one point over the body size.
+        title_para = doc.add_paragraph()
+        title_run = title_para.add_run(content.title.strip())
+        title_run.font.size = Pt(style.base_size + 1)
     # DOCX icons stay plain Unicode glyphs: Word on the viewer's machine does
     # per-glyph font fallback, and the FA brand font would not be installed.
     # The PDF gets the real brand glyphs (see pdf_bytes).
