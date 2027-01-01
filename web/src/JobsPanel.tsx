@@ -8,10 +8,12 @@ import {
 } from './types'
 import { DiffView } from './DiffView'
 import { BatchImportPanel } from './BatchImportPanel'
+import { ApplicationsRail } from './ApplicationsRail'
 import { BulkDeleteToolbar } from './BulkDeleteToolbar'
 import { pruneSelection, toggleId } from './bulkSelection'
 import { bookmarkletUrl } from './bookmarklet'
 import { describeJobImport } from './jobImport'
+import { updateJobStatus } from './jobStatus'
 import {
   defaultSortDirection,
   parseSortChoice,
@@ -160,6 +162,7 @@ export function JobsPanel({
   const [actionBusyId, setActionBusyId] = useState<number | null>(null)
   const [addOpen, setAddOpen] = useState(false)
   const [batchOpen, setBatchOpen] = useState(false)
+  const [batchBusy, setBatchBusy] = useState(false)
   const [deleting, setDeleting] = useState<Job | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [editing, setEditing] = useState<Job | null>(null)
@@ -417,6 +420,37 @@ export function JobsPanel({
     }
   }
 
+  async function changeStatus(job: Job, next: JobStatus) {
+    const applyStatus = (status: JobStatus) =>
+      setJobs((js) => (js ?? []).map((j) => (j.id === job.id ? { ...j, status } : j)))
+    const result = await updateJobStatus(
+      job,
+      next,
+      actionsLocked,
+      () =>
+        api<Job>(`/api/jobs/${job.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: next }),
+        }),
+      {
+        onPendingChange: setActionBusyId,
+        onOptimistic: (changed) => applyStatus(changed.status),
+        onSuccess: (updated) =>
+          setJobs((js) => (js ?? []).map((j) => (j.id === job.id ? updated : j))),
+        onRollback: (previous) => applyStatus(previous.status),
+      }
+    )
+    if (!result) return
+    if (result.ok) {
+      toast(`Moved to ${STATUS_LABELS[next].toLowerCase()}.`, 'success')
+    } else {
+      toast(
+        `Status restored to ${STATUS_LABELS[job.status].toLowerCase()}. ${errorMessage(result.error)}`,
+        'error'
+      )
+    }
+  }
+
   async function runJobAction(id: number, data: Partial<Job>, message: string) {
     if (actionsLocked) return
     setActionBusyId(id)
@@ -599,7 +633,7 @@ export function JobsPanel({
   const bulkDeleteNoun = bulkDeleteCount === 1 ? 'application' : 'applications'
 
   return (
-    <div className="page">
+    <div className="page applications-page">
       <div className="page-head">
         <div>
           <span className="eyebrow">{filter === 'next' ? 'Today' : 'Pipeline'}</span>
@@ -612,6 +646,7 @@ export function JobsPanel({
         </div>
         <div className="cluster">
           <Button
+            loading={batchBusy}
             onClick={() => {
               setAddOpen(false)
               setBatchOpen(true)
@@ -621,6 +656,7 @@ export function JobsPanel({
           </Button>
           <Button
             variant="accent"
+            loading={adding || importing}
             onClick={() => {
               // Open, never toggle: closing a half-filled form from the header
               // is a surprise. The panel has its own Close control.
@@ -689,6 +725,7 @@ export function JobsPanel({
       <BatchImportPanel
         open={batchOpen}
         onOpenChange={setBatchOpen}
+        onBusyChange={setBatchBusy}
         onImported={async () => {
           await loadJobs.current()
         }}
@@ -1096,12 +1133,7 @@ export function JobsPanel({
                           id={`status-${j.id}`}
                           value={j.status}
                           disabled={actionsLocked}
-                          onChange={(e) => {
-                            const next = e.target.value as JobStatus
-                            void patch(j.id, { status: next }).then((u) => {
-                              if (u) toast(`Moved to ${STATUS_LABELS[next].toLowerCase()}.`, 'success')
-                            })
-                          }}
+                          onChange={(e) => void changeStatus(j, e.target.value as JobStatus)}
                         >
                           {STATUSES.map((s) => (
                             <option key={s} value={s}>
@@ -1401,6 +1433,15 @@ export function JobsPanel({
             </div>
           )}
         </>
+      )}
+
+      {jobs !== null && filter !== 'next' && (
+        <ApplicationsRail
+          nextCount={nextCounts.next}
+          followupCount={nextCounts.followup}
+          interviewCount={nextCounts.interview}
+          incompleteCount={nextCounts.incomplete}
+        />
       )}
 
       <ConfirmDialog

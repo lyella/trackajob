@@ -169,7 +169,7 @@ def _scaled(style: ResumeStyle, scale: float) -> ResumeStyle:
         heading_size=max(10, round(style.heading_size * scale, 1)),
         line_height=max(1.15, round(style.line_height * scale, 2)),
         section_gap=max(0, round(style.section_gap * scale, 1)),
-        margins_mm=max(10, round(style.margins_mm * scale, 1)),
+        margins_mm=max(1, round(style.margins_mm * scale, 1)),
         color=style.color,
         accent=style.accent,
         icons=style.icons,
