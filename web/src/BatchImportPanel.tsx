@@ -41,10 +41,12 @@ export function BatchImportPanel({
   open,
   onOpenChange,
   onImported,
+  onBusyChange,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   onImported: () => Promise<void>
+  onBusyChange?: (busy: boolean) => void
 }) {
   const toast = useToast()
   const operationRef = useRef(0)
@@ -62,6 +64,13 @@ export function BatchImportPanel({
   const [error, setError] = useState('')
 
   const busy = previewing || readingFile || importing
+
+  // Let the header button reflect real import work without owning the
+  // panel's detailed preview state. The parent passes a stable state setter.
+  useEffect(() => {
+    onBusyChange?.(busy)
+  }, [busy, onBusyChange])
+
   const importableRows = useMemo(
     () => (preview?.rows ?? []).filter((row) => row.errors.length === 0 && !row.duplicate),
     [preview]

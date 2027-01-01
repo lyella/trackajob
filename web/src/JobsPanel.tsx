@@ -152,6 +152,7 @@ export function JobsPanel({
   const [actionBusyId, setActionBusyId] = useState<number | null>(null)
   const [addOpen, setAddOpen] = useState(false)
   const [batchOpen, setBatchOpen] = useState(false)
+  const [batchBusy, setBatchBusy] = useState(false)
   const [deleting, setDeleting] = useState<Job | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [editing, setEditing] = useState<Job | null>(null)
@@ -547,6 +548,7 @@ export function JobsPanel({
         </div>
         <div className="cluster">
           <Button
+            loading={batchBusy}
             onClick={() => {
               setAddOpen(false)
               setBatchOpen(true)
@@ -556,6 +558,7 @@ export function JobsPanel({
           </Button>
           <Button
             variant="accent"
+            loading={adding || importing}
             onClick={() => {
               // Open, never toggle: closing a half-filled form from the header
               // is a surprise. The panel has its own Close control.
@@ -624,6 +627,7 @@ export function JobsPanel({
       <BatchImportPanel
         open={batchOpen}
         onOpenChange={setBatchOpen}
+        onBusyChange={setBatchBusy}
         onImported={async () => {
           await loadJobs.current()
         }}
