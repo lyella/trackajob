@@ -421,6 +421,8 @@ function Shell({
               onImportConsumed={() => setPendingImport(null)}
               statusFilter={route.status}
               search={route.q ?? ''}
+              sort={route.sort}
+              dir={route.dir}
               focusJobId={route.job}
               onQueryChange={setApplicationQuery}
             />
