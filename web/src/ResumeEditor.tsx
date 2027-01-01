@@ -161,7 +161,7 @@ function StyleNumberInput({
 /** The export style: font, sizes, spacing, margins, colours, icons. Saved
  * with the content (autosave), so every version keeps the look it was sent
  * with. The live preview mirrors these settings exactly. */
-function StylePanel({
+export function StylePanel({
   style,
   onChange,
 }: {
@@ -253,7 +253,7 @@ function StylePanel({
               <StyleNumberInput
                 {...p}
                 value={style.margins_mm}
-                min={10}
+                min={1}
                 max={25}
                 step={1}
                 onCommit={(v) => onChange({ margins_mm: v })}

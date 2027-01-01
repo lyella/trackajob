@@ -107,8 +107,8 @@ class ResumeStyle(BaseModel):
     so every version keeps the look it was sent with.
 
     Defaults reproduce the classic ATS-safe look (black Arial, 10pt body,
-    15mm margins). The ranges are clamped so a hand-edited payload cannot
-    push the layout off the page. Colours are validated as hex; the ATS check
+    15mm margins). The ranges keep hand-edited payloads within supported
+    layout values. Colours are validated as hex; the ATS check
     in the UI warns when contrast drops below what parsers reliably read.
     """
 
@@ -118,7 +118,7 @@ class ResumeStyle(BaseModel):
     heading_size: float = Field(default=11.5, ge=10, le=15)
     line_height: float = Field(default=1.5, ge=1.15, le=1.9)
     section_gap: float = Field(default=3.0, ge=0, le=10)
-    margins_mm: float = Field(default=15, ge=10, le=25)
+    margins_mm: float = Field(default=15, ge=1, le=25)
     color: str = Field(default="#111111", pattern=HEX_COLOR)
     accent: str = Field(default="#111111", pattern=HEX_COLOR)
     # Contact icons as text glyphs (drawn with a dedicated icon font in the

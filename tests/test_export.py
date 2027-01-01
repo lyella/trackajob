@@ -357,11 +357,60 @@ def test_docx_export_applies_style(client, new_email):
 
 
 def test_style_is_rejected_when_out_of_range(client, new_email):
-    """Hand-edited payloads cannot push the layout off the page."""
+    """Hand-edited payloads stay within supported style ranges."""
     signup(client, new_email)
     bad = dict(CONTENT, style=dict(STYLE, margins_mm=99, color="red"))
     r = client.post("/api/resumes", json={"name": "bad-style", "content": bad})
     assert r.status_code == 422
+
+
+def test_one_mm_margins_are_exported_and_zero_is_rejected(client, new_email):
+    """The editor's 1 mm minimum must survive API validation and both exporters."""
+    from docx.shared import Mm
+    import pymupdf
+
+    from app.exporters import _render_pdf
+    from app.schemas import ResumeContent
+
+    signup(client, new_email)
+    content = dict(CONTENT, style=dict(STYLE, margins_mm=1))
+    created = client.post("/api/resumes", json={"name": "one-mm", "content": content})
+    assert created.status_code == 201, created.text
+    rid = created.json()["id"]
+
+    pdf_response = client.get(f"/api/resumes/{rid}/export/pdf")
+    assert pdf_response.status_code == 200
+    assert pdf_response.content.startswith(b"%PDF")
+    parsed = ResumeContent.model_validate(content)
+    pdf = _render_pdf(parsed, parsed.style)
+    for attribute in ("l_margin", "t_margin", "r_margin", "b_margin"):
+        assert abs(getattr(pdf, attribute) - 1) < 1e-6
+    document = pymupdf.open(stream=pdf_response.content, filetype="pdf")
+    words = document[0].get_text("words")
+    left_edge = min(word[0] for word in words)
+    expected_edge = (pdf.l_margin + pdf.c_margin) / 25.4 * 72
+    assert abs(left_edge - expected_edge) < 0.1
+
+    docx_response = client.get(f"/api/resumes/{rid}/export/docx")
+    assert docx_response.status_code == 200
+    section = Document(BytesIO(docx_response.content)).sections[0]
+    for attribute in ("left_margin", "top_margin", "right_margin", "bottom_margin"):
+        assert abs(getattr(section, attribute) - Mm(1)) < 1000
+
+    rejected = client.post(
+        "/api/resumes",
+        json={"name": "zero-mm", "content": dict(CONTENT, style=dict(STYLE, margins_mm=0))},
+    )
+    assert rejected.status_code == 422
+
+
+def test_one_page_scaling_does_not_raise_one_mm_margin():
+    """Compaction may shrink a margin to 1 mm, but never back up to 10 mm."""
+    from app.exporters import _scaled
+    from app.schemas import ResumeStyle
+
+    style = ResumeStyle.model_validate(dict(STYLE, margins_mm=1, one_page=True))
+    assert _scaled(style, 0.7).margins_mm == 1
 
 
 def test_style_survives_tailoring_carryover():

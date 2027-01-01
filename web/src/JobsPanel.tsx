@@ -5,6 +5,7 @@ import { BatchImportPanel } from './BatchImportPanel'
 import { ApplicationsRail } from './ApplicationsRail'
 import { bookmarkletUrl } from './bookmarklet'
 import { describeJobImport } from './jobImport'
+import { updateJobStatus } from './jobStatus'
 import {
   defaultSortDirection,
   parseSortChoice,
@@ -404,6 +405,37 @@ export function JobsPanel({
     } catch (e) {
       toast(errorMessage(e), 'error')
       return null
+    }
+  }
+
+  async function changeStatus(job: Job, next: JobStatus) {
+    const applyStatus = (status: JobStatus) =>
+      setJobs((js) => (js ?? []).map((j) => (j.id === job.id ? { ...j, status } : j)))
+    const result = await updateJobStatus(
+      job,
+      next,
+      actionBusyId !== null,
+      () =>
+        api<Job>(`/api/jobs/${job.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: next }),
+        }),
+      {
+        onPendingChange: setActionBusyId,
+        onOptimistic: (changed) => applyStatus(changed.status),
+        onSuccess: (updated) =>
+          setJobs((js) => (js ?? []).map((j) => (j.id === job.id ? updated : j))),
+        onRollback: (previous) => applyStatus(previous.status),
+      }
+    )
+    if (!result) return
+    if (result.ok) {
+      toast(`Moved to ${STATUS_LABELS[next].toLowerCase()}.`, 'success')
+    } else {
+      toast(
+        `Status restored to ${STATUS_LABELS[job.status].toLowerCase()}. ${errorMessage(result.error)}`,
+        'error'
+      )
     }
   }
 
@@ -1015,12 +1047,8 @@ export function JobsPanel({
                         <select
                           id={`status-${j.id}`}
                           value={j.status}
-                          onChange={(e) => {
-                            const next = e.target.value as JobStatus
-                            void patch(j.id, { status: next }).then((u) => {
-                              if (u) toast(`Moved to ${STATUS_LABELS[next].toLowerCase()}.`, 'success')
-                            })
-                          }}
+                          disabled={actionBusyId !== null}
+                          onChange={(e) => void changeStatus(j, e.target.value as JobStatus)}
                         >
                           {STATUSES.map((s) => (
                             <option key={s} value={s}>
