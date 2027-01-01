@@ -3,12 +3,14 @@
 import uuid
 
 import pytest
+from sqlalchemy import event
 
 from app.application_imports import (
     MAX_IMPORT_CHARS,
     ApplicationImportError,
     parse_application_import,
 )
+from app.db import get_engine
 from app.models import utcnow
 from tests.conftest import signup
 
@@ -91,6 +93,44 @@ def test_preview_then_commit_only_selected_rows(client, new_email):
     assert job["applied_on"] == "2026-01-15"
     assert job["status_history"] == [{"status": "applied", "at": "2026-01-15"}]
     assert job["created_at"] != "2026-01-15T00:00:00", "import time is not backdated"
+
+
+def test_large_commit_preserves_rows_and_batches_returning_inserts(client, new_email):
+    signup(client, new_email)
+    row_count = 142
+    text = "Title,Company,URL,Applied Date\n" + "\n".join(
+        f"Engineer {index},Acme,https://example.com/jobs/{index},2026-01-01"
+        for index in range(row_count)
+    )
+    payload = {"text": text, "source": ""}
+    preview = _preview(client, payload)
+    selected = [row["row"] for row in preview["rows"]]
+
+    engine = get_engine()
+    insert_count = 0
+
+    def count_insert(conn, cursor, statement, parameters, context, executemany):
+        nonlocal insert_count
+        if statement.lstrip().upper().startswith("INSERT") and "INTO jobs" in statement:
+            insert_count += 1
+
+    event.listen(engine, "before_cursor_execute", count_insert)
+    try:
+        result = _commit(client, payload, selected, preview)
+    finally:
+        event.remove(engine, "before_cursor_execute", count_insert)
+
+    assert result.status_code == 200
+    body = result.json()
+    assert body["created_count"] == row_count
+    assert len(body["created_ids"]) == row_count
+    assert len(set(body["created_ids"])) == row_count
+    if getattr(engine.dialect, "insert_returning", False) or getattr(
+        engine.dialect, "supports_returning", False
+    ):
+        # 142 rows at 50 per batch means three round trips, not 142.
+        assert insert_count <= 3
+    assert len(client.get("/api/jobs").json()) == row_count
 
 
 def test_commit_rejects_text_that_does_not_match_the_preview(client, new_email):

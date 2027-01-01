@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { api, errorMessage } from './types'
+import { ApiError, api, errorMessage } from './types'
 import { formatDateOnly, hostnameOf } from './format'
 import { Alert, Button, Field, StatusPill, useToast } from './ui'
 
@@ -225,7 +225,11 @@ export function BatchImportPanel({
         setSelected(new Set())
       }
     } catch (e) {
-      setError(errorMessage(e))
+      setError(
+        e instanceof ApiError && e.status === 504
+          ? 'The import request timed out. Check Applications before retrying; some rows may have been saved.'
+          : errorMessage(e)
+      )
     } finally {
       setImporting(false)
     }

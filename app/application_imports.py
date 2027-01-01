@@ -23,13 +23,16 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
-from sqlalchemy import select
+from sqlalchemy import insert, select
 from sqlalchemy.orm import Session
 
 from app.models import JobPost, User, utcnow
 
 MAX_IMPORT_CHARS = 1_000_000
 MAX_IMPORT_ROWS = 1_000
+# Keep each multi-row INSERT below older SQLite parameter limits while still
+# avoiding one network round trip per imported application.
+_IMPORT_INSERT_BATCH_SIZE = 50
 
 _FIELD_LIMITS = {
     "title": 200,
@@ -688,6 +691,33 @@ def preview_application_import(db: Session, user: User, text: str, default_sourc
     }
 
 
+def _insert_import_jobs(db: Session, values: list[dict]) -> list[int]:
+    """Insert reviewed jobs in bounded batches and return their database IDs.
+
+    A multi-row INSERT avoids the remote round trip incurred by every ORM
+    flush. RETURNING preserves the existing created_ids response without a
+    second query. Older dialects without RETURNING retain the ORM fallback;
+    all batches remain in the caller's single transaction.
+    """
+    created_ids: list[int] = []
+    dialect = db.get_bind().dialect
+    supports_returning = bool(
+        getattr(dialect, "insert_returning", False)
+        or getattr(dialect, "supports_returning", False)
+    )
+    for start in range(0, len(values), _IMPORT_INSERT_BATCH_SIZE):
+        batch = values[start : start + _IMPORT_INSERT_BATCH_SIZE]
+        if supports_returning:
+            result = db.execute(insert(JobPost).values(batch).returning(JobPost.id))
+            created_ids.extend(result.scalars().all())
+        else:
+            jobs = [JobPost(**item) for item in batch]
+            db.add_all(jobs)
+            db.flush()
+            created_ids.extend(job.id for job in jobs)
+    return created_ids
+
+
 def commit_application_import(
     db: Session,
     user: User,
@@ -709,6 +739,7 @@ def commit_application_import(
 
     now = utcnow()
     created_ids: list[int] = []
+    pending_values: list[dict] = []
     skipped: list[dict] = []
     try:
         for row in candidates:
@@ -721,22 +752,27 @@ def commit_application_import(
             # A supplied calendar date stays date-only in history. This marks
             # it as all-day and prevents local-time tooltips shifting the day.
             applied_at = row.applied_on or now.isoformat()
-            job = JobPost(
-                user_id=user.id,
-                title=row.title,
-                company=row.company,
-                source=row.source,
-                url=row.url,
-                description=row.description,
-                notes=row.notes,
-                status="applied",
-                status_history=json.dumps([{"status": "applied", "at": applied_at}]),
-                created_at=now,
-                updated_at=now,
+            pending_values.append(
+                {
+                    "user_id": user.id,
+                    "title": row.title,
+                    "company": row.company,
+                    "source": row.source,
+                    "url": row.url,
+                    "description": row.description,
+                    "notes": row.notes,
+                    "status": "applied",
+                    "status_history": json.dumps(
+                        [{"status": "applied", "at": applied_at}]
+                    ),
+                    "created_at": now,
+                    "updated_at": now,
+                }
             )
-            db.add(job)
-            db.flush()
-            created_ids.append(job.id)
+        # Use real multi-row INSERTs rather than one remote round trip per
+        # application. The caller's single transaction still rolls back all
+        # batches together on any failure.
+        created_ids.extend(_insert_import_jobs(db, pending_values))
         for row_number in sorted(selected - known_rows):
             skipped.append({"row": row_number, "reason": "Row not found; preview the data again."})
         db.commit()
