@@ -70,6 +70,7 @@ export type ResumeOut = {
   latest_version: number
   versions?: ResumeVersionMeta[]
 }
+export type BulkDeleteResult = { deleted_count: number }
 export type ResumeDetail = {
   id: number
   name: string

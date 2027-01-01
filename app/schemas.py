@@ -49,6 +49,27 @@ class DeleteAccountIn(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class BulkDeleteIn(BaseModel):
+    """A reviewed, explicit set of records to delete in one transaction."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ids: list[int] = Field(min_length=1, max_length=1_000)
+
+    @field_validator("ids")
+    @classmethod
+    def ids_are_positive_and_unique(cls, value: list[int]) -> list[int]:
+        if any(record_id <= 0 for record_id in value):
+            raise ValueError("IDs must be positive.")
+        if len(set(value)) != len(value):
+            raise ValueError("IDs must be unique.")
+        return value
+
+
+class BulkDeleteOut(BaseModel):
+    deleted_count: int
+
+
 class VerifyLoginCodeIn(BaseModel):
     challenge: str = Field(min_length=1, max_length=128)
     code: str = Field(min_length=1, max_length=12)
