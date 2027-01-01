@@ -392,6 +392,7 @@ a:hover { color: var(--blue); }
   border-radius: var(--r-md);
   font-size: 0.86rem;
   border: 1px solid transparent;
+  overflow-wrap: anywhere;
 }
 
 .alert-info { background: var(--blue-soft); color: var(--blue-ink); }
@@ -508,6 +509,25 @@ textarea::placeholder { color: var(--ink-3); }
 
 .search-glyph svg { width: 1rem; height: 1rem; }
 
+.sort-control {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.sort-control label {
+  flex: 0 0 auto;
+  color: var(--ink-2);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sort-control select { width: auto; min-width: 11rem; max-width: 100%; }
+
+.toolbar .filter-chips { flex: 1 1 100%; }
 .filter-chips { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; }
 
 .chip-btn {
@@ -708,6 +728,7 @@ textarea::placeholder { color: var(--ink-3); }
   margin-bottom: 1.6rem;
 }
 
+.page-head > div:first-child { flex: 1 1 20rem; min-width: 0; }
 .page-head h1 { margin-top: 0.1rem; }
 .page-head p { margin-top: 0.35rem; color: var(--ink-2); font-size: 0.92rem; max-width: 42rem; }
 
@@ -733,6 +754,14 @@ textarea::placeholder { color: var(--ink-3); }
 }
 
 .card-list { display: grid; gap: 0.75rem; }
+
+/* Skip offscreen layout for long lists; auto remembers each measured height. */
+.job-card,
+.resume-card {
+  content-visibility: auto;
+  contain-intrinsic-size: 20rem;
+  contain-intrinsic-size: auto 20rem;
+}
 
 /* Applications rail: stacked after the list until there is ample width. */
 .applications-page { position: relative; }
@@ -929,7 +958,15 @@ textarea::placeholder { color: var(--ink-3); }
 .resume-card:hover { border-color: var(--line-strong); }
 
 .resume-card-main { flex: 1; min-width: 0; }
-.resume-card-title { font-weight: 600; font-size: 0.95rem; letter-spacing: -0.01em; color: var(--ink); text-decoration: none; }
+.resume-card-title {
+  display: block;
+  font-weight: 600;
+  font-size: 0.95rem;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
 .resume-card-title:hover { color: var(--blue-ink); text-decoration: underline; }
 .resume-card-meta {
   display: flex;
@@ -940,7 +977,7 @@ textarea::placeholder { color: var(--ink-3); }
   font-size: 0.78rem;
   color: var(--ink-3);
 }
-.resume-card-actions { display: flex; gap: 0.4rem; flex-shrink: 0; }
+.resume-card-actions { display: flex; gap: 0.4rem; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
 
 /* ---------------- Editor ---------------- */
 
@@ -966,7 +1003,7 @@ textarea::placeholder { color: var(--ink-3); }
   white-space: nowrap;
 }
 
-.editor-bar-actions { margin-left: auto; display: flex; align-items: center; gap: 0.45rem; }
+.editor-bar-actions { margin-left: auto; display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
 
 .save-status {
   display: inline-flex;
@@ -1139,6 +1176,7 @@ textarea::placeholder { color: var(--ink-3); }
   display: flex;
   align-items: center;
   gap: 0.6rem;
+  flex-wrap: wrap;
   padding: 0.55rem 0.75rem;
   border: 1px solid var(--line);
   border-radius: var(--r-md);
@@ -1158,14 +1196,16 @@ textarea::placeholder { color: var(--ink-3); }
 }
 
 .version-when { margin-left: auto; font-size: 0.75rem; color: var(--ink-3); white-space: nowrap; }
-.version-actions { display: flex; gap: 0.3rem; }
+.version-actions { display: flex; gap: 0.3rem; flex-wrap: wrap; }
 
-.version-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.table-scroll { max-width: 100%; overflow-x: auto; }
+.version-table { width: 100%; min-width: 42rem; border-collapse: collapse; font-size: 0.82rem; }
 .version-table th,
 .version-table td { text-align: left; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--line); }
 .version-table th { color: var(--ink-3); font-weight: 600; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; }
 
 .status-history { list-style: none; margin: 0.5rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.78rem; color: var(--ink-2); }
+.status-history li { overflow-wrap: anywhere; }
 
 /* ---------------- Application cards ---------------- */
 
@@ -1183,8 +1223,13 @@ textarea::placeholder { color: var(--ink-3); }
 
 .job-head { display: flex; align-items: flex-start; gap: 0.8rem; }
 .job-heading { flex: 1; min-width: 0; }
-.job-title { font-weight: 650; font-size: 0.98rem; letter-spacing: -0.015em; }
-.job-sub { font-size: 0.83rem; color: var(--ink-2); margin-top: 0.1rem; }
+.job-title {
+  font-weight: 650;
+  font-size: 0.98rem;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.job-sub { font-size: 0.83rem; color: var(--ink-2); margin-top: 0.1rem; overflow-wrap: anywhere; }
 .job-link { font-size: 0.78rem; display: inline-block; margin-top: 0.2rem; word-break: break-all; }
 
 .job-meta {
@@ -1197,13 +1242,22 @@ textarea::placeholder { color: var(--ink-3); }
   color: var(--ink-3);
 }
 
-.sent-resume { font-size: 0.76rem; font-weight: 600; color: var(--blue-ink); }
+.sent-resume { min-width: 0; font-size: 0.76rem; font-weight: 600; color: var(--blue-ink); overflow-wrap: anywhere; }
 
 .job-desc {
   margin-top: 0.55rem;
   font-size: 0.85rem;
   color: var(--ink-2);
   white-space: pre-wrap;
+}
+
+.job-desc pre {
+  max-width: 100%;
+  margin: 0.5rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
 }
 
 .job-notes {
@@ -1354,6 +1408,7 @@ textarea::placeholder { color: var(--ink-3); }
 }
 
 .auth-brand { display: flex; align-items: center; gap: 0.65rem; margin-bottom: 1.3rem; }
+.auth-brand > div { min-width: 0; }
 
 .auth-brand .brand-mark { background: var(--blue); }
 
@@ -1366,6 +1421,7 @@ textarea::placeholder { color: var(--ink-3); }
 .auth-forgot { align-self: flex-end; margin-bottom: 0.8rem; font-size: 0.8rem; }
 
 .auth-footer { margin-top: 1.1rem; font-size: 0.8rem; color: var(--ink-3); text-align: center; }
+.auth-tagline, .auth-footer, .dev-link-body { overflow-wrap: anywhere; }
 
 /* ---------------- Verify banner / account extras ---------------- */
 
@@ -1463,7 +1519,7 @@ textarea::placeholder { color: var(--ink-3); }
 
 .confirm h2 { font-size: 1.15rem; margin-bottom: 0.8rem; letter-spacing: -0.02em; }
 
-.dialog-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.3rem; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 0.5rem; flex-wrap: wrap; margin-top: 1.3rem; }
 
 /* Export preview dialog */
 .preview-dialog {
@@ -1666,6 +1722,9 @@ textarea::placeholder { color: var(--ink-3); }
   font-size: 0.82rem;
 }
 
+.chart-companies li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.chart-companies li > span:last-child { flex-shrink: 0; text-align: right; }
+
 /* ---------------- Motion preferences ---------------- */
 
 @media (prefers-reduced-motion: reduce) {
@@ -1714,6 +1773,12 @@ textarea::placeholder { color: var(--ink-3); }
   .resume-card-actions,
   .version-actions {
     display: none !important;
+  }
+
+  .job-card,
+  .resume-card {
+    content-visibility: visible;
+    contain-intrinsic-size: none;
   }
 
   .app-shell { display: block; }
@@ -1822,23 +1887,39 @@ textarea::placeholder { color: var(--ink-3); }
   .page-head { margin-bottom: 1.1rem; }
   .page-head h1 { font-size: 1.55rem; }
 
+  .toolbar { align-items: stretch; }
+  .search { flex-basis: 100%; max-width: none; }
+  .sort-control { width: 100%; }
+  .sort-control select { flex: 1 1 auto; min-width: 0; }
+  .bulk-toolbar .btn { margin-left: 0; }
+  .confirm { padding: 1rem; }
+  .dialog-actions { justify-content: stretch; }
+  .dialog-actions .btn { flex: 1 1 8rem; }
+
   .stat-row { gap: 1.2rem 1.8rem; }
   .stat-value { font-size: 1.7rem; }
 
-  .editor-bar { padding: 0.6rem 0.9rem; }
+  .editor-bar { padding: 0.6rem 0.9rem; flex-wrap: wrap; }
+  .editor-title { flex: 1 1 12rem; min-width: 0; }
+  .editor-bar-actions { width: 100%; margin-left: 0; justify-content: flex-end; }
   .editor-layout { padding: 1rem 0.9rem 3.5rem; gap: 1rem; }
   .rt-page { padding: 1.5rem 1.35rem; }
 
   .resume-card { flex-wrap: wrap; align-items: flex-start; }
   .resume-card-actions { width: 100%; justify-content: flex-end; }
+  .version-when { margin-left: 0; }
+  .version-actions { width: 100%; justify-content: flex-end; }
 
   .job-head { flex-direction: column; gap: 0.5rem; }
   .job-actions { width: 100%; }
+  .tailor-controls .field { flex: 1 1 100%; }
+  .tailor-submit .field-label { display: none; }
 
   .toast-region { left: 0.85rem; right: 0.85rem; bottom: 0.85rem; max-width: none; }
 
   .row-fields { flex-wrap: wrap; }
-  .field-grid-narrow { grid-template-columns: minmax(0, 1fr); }
+  .row-fields > * { flex: 1 1 100%; }
+  .field-grid, .field-grid-narrow { grid-template-columns: minmax(0, 1fr); }
 
   .auth-wrap { grid-template-columns: minmax(0, 1fr); padding: 4.5rem 1rem 2rem; align-items: start; }
   .auth-aside { display: none; }

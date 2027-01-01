@@ -50,14 +50,19 @@ def _applied_on(history: list[JobStatusEntry]) -> str | None:
     return None
 
 
-def _job_out(db: Session, job: JobPost) -> JobOut:
+def _job_out(
+    db: Session, job: JobPost, resume_names: dict[int, str] | None = None
+) -> JobOut:
     sent_resume = None
     if job.resume_version_id:
-        version = db.get(ResumeVersion, job.resume_version_id)
-        if version is not None:
-            resume = db.get(Resume, version.resume_id)
-            if resume is not None:
-                sent_resume = f"{resume.name} v{version.version}"
+        if resume_names is not None:
+            sent_resume = resume_names.get(job.resume_version_id)
+        else:
+            version = db.get(ResumeVersion, job.resume_version_id)
+            if version is not None:
+                resume = db.get(Resume, version.resume_id)
+                if resume is not None:
+                    sent_resume = f"{resume.name} v{version.version}"
     history = [JobStatusEntry(**e) for e in json.loads(job.status_history)]
     due, days = follow_up_status(job)
     return JobOut(
@@ -113,6 +118,27 @@ def create_job(
     return _job_out(db, job)
 
 
+def _resume_names_by_version(
+    db: Session, user: User, jobs: list[JobPost]
+) -> dict[int, str]:
+    """Fetch every list label in one query instead of two lookups per job."""
+    version_ids = {job.resume_version_id for job in jobs if job.resume_version_id is not None}
+    if not version_ids:
+        return {}
+    rows = db.execute(
+        select(ResumeVersion.id, ResumeVersion.version, Resume.name)
+        .join(Resume, ResumeVersion.resume_id == Resume.id)
+        .where(
+            Resume.user_id == user.id,
+            ResumeVersion.id.in_(version_ids),
+        )
+    ).all()
+    return {
+        version_id: f"{name} v{version}"
+        for version_id, version, name in rows
+    }
+
+
 @router.get("")
 def list_jobs(
     status: str | None = None,
@@ -124,7 +150,9 @@ def list_jobs(
     )
     if status is not None:
         query = query.where(JobPost.status == status)
-    return [_job_out(db, j) for j in db.execute(query).scalars()]
+    jobs = list(db.execute(query).scalars())
+    resume_names = _resume_names_by_version(db, user, jobs)
+    return [_job_out(db, job, resume_names) for job in jobs]
 
 
 @router.get("/{job_id}")
